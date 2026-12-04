@@ -20,6 +20,8 @@ export interface RosterTableStudent {
   /** Other spellings that link to this student, e.g. ["Meimei"] */
   aliases?: string[]
   language?: string
+  /** true for a native English speaker, false for an English learner;
+   * left out when not set */
   isNativeEnglish?: boolean
   grade?: string
   /** Sessions this student was in (group member or assigned speaker) */
@@ -36,6 +38,12 @@ export interface RosterStudentFields {
   aliases: string[]
   language?: string
   grade?: string
+  /** true for an English learner, false for a native English speaker, null
+   * when not set. Save null as "not set", not as either answer: only English
+   * learners get a WIDA level. */
+  englishLearner: boolean | null
+  /** @deprecated Use `englishLearner`: this is false both for an English
+   * learner and when it isn't set. */
   isNativeEnglish: boolean
 }
 

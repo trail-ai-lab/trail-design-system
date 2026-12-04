@@ -21,6 +21,7 @@ import {
   FieldSet,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
 import { useControllableState } from "@/lib/use-controllable-state"
 import {
@@ -43,7 +44,7 @@ import type { CourseMaterial } from "@/components/slai/lib/course-material"
 import { SessionMaterialsPicker } from "@/components/slai/session-materials-picker"
 import { isNameTaken } from "@/components/slai/lib/name-key"
 import {
-  StandardPicker,
+  StandardMultiPicker,
   type StandardOption,
 } from "@/components/slai/standard-picker"
 
@@ -54,8 +55,9 @@ const NEW_CLASS = "__new_class__"
  * Collects class, session name, language settings and — with `materials` —
  * the course materials this session's answers should look at first. The
  * materials section always shows; its picker and Upload wait for a class.
- * With `standards`, a "Standard" section picks the one standard (optional)
- * the session works on.
+ * A "Session goals" section always has a free-text session objective
+ * (optional); with `standards` it also picks the standards (e.g. CCSS) the
+ * session works on — any number, all optional.
  */
 function NewSessionForm({
   classes,
@@ -72,8 +74,15 @@ function NewSessionForm({
   defaultMaterialIds = [],
   onMaterialIdsChange,
   onUploadMaterials,
+  objective: objectiveProp,
+  defaultObjective = "",
+  onObjectiveChange,
   standards,
   standardsLoading = false,
+  standardLabel = "CCSS",
+  standardCodes: standardCodesProp,
+  defaultStandardCodes,
+  onStandardCodesChange,
   standardCode: standardCodeProp,
   defaultStandardCode = null,
   onStandardCodeChange,
@@ -89,7 +98,11 @@ function NewSessionForm({
     languages: LanguageSettingsValue
     /** Picked course materials' ids; empty without `materials` */
     materialIds: string[]
-    /** The standard picked; null without one or without `standards` */
+    /** The session objective as typed, trimmed; "" without one */
+    objective: string
+    /** The standards picked, in the order picked; empty without `standards` */
+    standardCodes: string[]
+    /** @deprecated Use `standardCodes`. The first standard picked, or null. */
     standardCode: string | null
   }) => void
   /** Session is being created; disables the form and shows a spinner */
@@ -117,13 +130,27 @@ function NewSessionForm({
    * `materialIds` so this session uses them
    */
   onUploadMaterials?: (klass: string) => void
-  /** The standards a session can work on; shows the "Standard" section */
+  /** What students should be able to do by the end of the session, in the
+   * teacher's words */
+  objective?: string
+  defaultObjective?: string
+  onObjectiveChange?: (objective: string) => void
+  /** The standards a session can work on; shows the standards field */
   standards?: StandardOption[]
   /** The standards are still loading */
   standardsLoading?: boolean
-  /** The picked standard's code (null for none) */
+  /** The standard set's name, shown in the field label and on each chosen
+   * standard. Defaults to "CCSS" */
+  standardLabel?: string
+  /** The picked standards' codes, in the order picked */
+  standardCodes?: string[]
+  defaultStandardCodes?: string[]
+  onStandardCodesChange?: (codes: string[]) => void
+  /** @deprecated Use `standardCodes`. Controls the first picked standard. */
   standardCode?: string | null
+  /** @deprecated Use `defaultStandardCodes`. */
   defaultStandardCode?: string | null
+  /** @deprecated Use `onStandardCodesChange`. Gets the first picked standard, or null. */
   onStandardCodeChange?: (code: string | null) => void
   /** Passed to `StandardPicker`: the grade it opens on, e.g. the last one used */
   defaultStandardGrade?: number
@@ -144,10 +171,27 @@ function NewSessionForm({
     onChange: onMaterialIdsChange,
   })
   const classMaterials = materials?.[resolvedClass] ?? []
-  const [standardCode, setStandardCode] = useControllableState<string | null>({
-    value: standardCodeProp,
-    defaultValue: defaultStandardCode,
-    onChange: onStandardCodeChange,
+  const [objective, setObjective] = useControllableState({
+    value: objectiveProp,
+    defaultValue: defaultObjective,
+    onChange: onObjectiveChange,
+  })
+  // The 3.10 single-standard props still work, as a one-item list
+  const [standardCodes, setStandardCodes] = useControllableState<string[]>({
+    value:
+      standardCodesProp ??
+      (standardCodeProp !== undefined
+        ? standardCodeProp
+          ? [standardCodeProp]
+          : []
+        : undefined),
+    defaultValue:
+      defaultStandardCodes ??
+      (defaultStandardCode ? [defaultStandardCode] : []),
+    onChange: (codes) => {
+      onStandardCodesChange?.(codes)
+      onStandardCodeChange?.(codes[0] ?? null)
+    },
   })
 
   return (
@@ -284,36 +328,59 @@ function NewSessionForm({
             </FieldSet>
           )}
 
-          {standards && (
-            <FieldSet>
-              <SectionLabel asChild>
-                <legend className="mb-3">Standard</legend>
-              </SectionLabel>
+          <FieldSet>
+            <SectionLabel asChild>
+              <legend className="mb-3">Session goals</legend>
+            </SectionLabel>
+            <FieldGroup className="gap-4">
               <Field>
-                <FieldLabel htmlFor={`${uid}-new-session-standard`}>
-                  Session standard
+                <FieldLabel htmlFor={`${uid}-new-session-objective`}>
+                  Session objective
                   <span className="font-normal text-muted-foreground">
                     — optional
                   </span>
                 </FieldLabel>
-                <StandardPicker
-                  id={`${uid}-new-session-standard`}
-                  standards={standards}
-                  loading={standardsLoading}
-                  value={standardCode}
-                  onValueChange={setStandardCode}
-                  noneLabel="No standard"
-                  defaultGrade={defaultStandardGrade}
-                  onGradeChange={onStandardGradeChange}
+                <Textarea
+                  id={`${uid}-new-session-objective`}
+                  placeholder="e.g., Students explain why two ratios are equivalent using a table or a double number line."
+                  value={objective}
+                  onChange={(event) => setObjective(event.target.value)}
                   disabled={loading}
+                  className="min-h-20"
                 />
                 <FieldDescription>
-                  Each student&apos;s talk is checked against it after the
-                  session. You can also choose it later.
+                  What students should be able to say or do by the end, in your
+                  words.
                 </FieldDescription>
               </Field>
-            </FieldSet>
-          )}
+              {standards && (
+                <Field>
+                  <FieldLabel htmlFor={`${uid}-new-session-standards`}>
+                    {standardLabel} standards
+                    <span className="font-normal text-muted-foreground">
+                      — optional
+                    </span>
+                  </FieldLabel>
+                  <StandardMultiPicker
+                    id={`${uid}-new-session-standards`}
+                    standards={standards}
+                    standardLabel={standardLabel}
+                    loading={standardsLoading}
+                    value={standardCodes}
+                    onValueChange={setStandardCodes}
+                    defaultGrade={defaultStandardGrade}
+                    onGradeChange={onStandardGradeChange}
+                    disabled={loading}
+                  />
+                  <FieldDescription>
+                    Pick as many as the session works on. Each student&apos;s
+                    talk is checked against them after the session; you can also
+                    change them later.
+                  </FieldDescription>
+                </Field>
+              )}
+            </FieldGroup>
+          </FieldSet>
 
           <FieldSet>
             <SectionLabel asChild>
@@ -341,7 +408,9 @@ function NewSessionForm({
               session,
               languages: languagesRef.current,
               materialIds,
-              standardCode: standards ? standardCode : null,
+              objective: objective.trim(),
+              standardCodes: standards ? standardCodes : [],
+              standardCode: standards ? (standardCodes[0] ?? null) : null,
             })
           }
         >

@@ -4,7 +4,6 @@ import * as React from "react"
 
 import { useControllableState } from "@/lib/use-controllable-state"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -18,18 +17,51 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import type {
   RosterStudentFields,
   RosterTableStudent,
 } from "@/components/slai/lib/roster"
 
+const NOT_SET = "not-set"
+
+/** Grades offered: K, then 1-12, stored as "K", "1"… */
+const GRADES = [
+  { value: "K", label: "Kindergarten" },
+  ...Array.from({ length: 12 }, (_, i) => ({
+    value: String(i + 1),
+    label: `Grade ${i + 1}`,
+  })),
+]
+
+type EnglishStatus = "learner" | "native" | typeof NOT_SET
+
+const ENGLISH_OPTIONS: Array<{ value: EnglishStatus; label: string }> = [
+  { value: "learner", label: "English learner" },
+  { value: "native", label: "Native English speaker" },
+  { value: NOT_SET, label: "Not set" },
+]
+
 /**
  * Edits a roster student: display name, other spellings (aliases — names
  * typed on devices or given to speakers that should link to them), primary
- * language, grade and whether they're a native English speaker.
+ * language, grade (Kindergarten to Grade 12; any other value already saved
+ * is kept as an option) and whether they're an English learner, a native
+ * English speaker or not set. Only English learners get a WIDA level, so
+ * "Not set" is never saved as either answer (`englishLearner: null`).
  */
 function EditStudentDialog({
   trigger,
@@ -93,10 +125,19 @@ function EditStudentForm({
     (student.aliases ?? []).join(", ")
   )
   const [language, setLanguage] = React.useState(student.language ?? "")
-  const [grade, setGrade] = React.useState(student.grade ?? "")
-  const [nativeEnglish, setNativeEnglish] = React.useState(
-    Boolean(student.isNativeEnglish)
+  const [grade, setGrade] = React.useState(student.grade || NOT_SET)
+  const [english, setEnglish] = React.useState<EnglishStatus>(
+    student.isNativeEnglish === true
+      ? "native"
+      : student.isNativeEnglish === false
+        ? "learner"
+        : NOT_SET
   )
+  // A grade saved another way ("Grade 7", "3rd") stays pickable as it is
+  const grades =
+    GRADES.some((g) => g.value === grade) || grade === NOT_SET
+      ? GRADES
+      : [...GRADES, { value: grade, label: grade }]
   const canSubmit = name.trim().length > 0 && !loading
 
   return (
@@ -112,8 +153,9 @@ function EditStudentForm({
             .map((alias) => alias.trim())
             .filter(Boolean),
           language: language.trim() || undefined,
-          grade: grade.trim() || undefined,
-          isNativeEnglish: nativeEnglish,
+          grade: grade === NOT_SET ? undefined : grade,
+          englishLearner: english === NOT_SET ? null : english === "learner",
+          isNativeEnglish: english === "native",
         })
       }}
     >
@@ -171,26 +213,49 @@ function EditStudentForm({
                 — optional
               </span>
             </FieldLabel>
-            <Input
-              id={`${uid}-grade`}
-              maxLength={16}
-              value={grade}
-              disabled={loading}
-              onChange={(event) => setGrade(event.target.value)}
-            />
+            <Select value={grade} disabled={loading} onValueChange={setGrade}>
+              <SelectTrigger id={`${uid}-grade`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value={NOT_SET}>Not set</SelectItem>
+                  {grades.map((g) => (
+                    <SelectItem key={g.value} value={g.value}>
+                      {g.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </Field>
         </div>
-        <Field orientation="horizontal">
-          <Checkbox
-            id={`${uid}-native`}
-            checked={nativeEnglish}
+        <FieldSet>
+          <FieldLegend variant="label">English</FieldLegend>
+          <FieldDescription>
+            Only English learners get a WIDA speaking level.
+          </FieldDescription>
+          <RadioGroup
+            value={english}
             disabled={loading}
-            onCheckedChange={(checked) => setNativeEnglish(checked === true)}
-          />
-          <FieldLabel htmlFor={`${uid}-native`}>
-            Native English speaker
-          </FieldLabel>
-        </Field>
+            onValueChange={(value) => setEnglish(value as EnglishStatus)}
+          >
+            {ENGLISH_OPTIONS.map((option) => (
+              <Field key={option.value} orientation="horizontal">
+                <RadioGroupItem
+                  value={option.value}
+                  id={`${uid}-english-${option.value}`}
+                />
+                <FieldLabel
+                  htmlFor={`${uid}-english-${option.value}`}
+                  className="font-normal"
+                >
+                  {option.label}
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
       </FieldGroup>
       <DialogFooter>
         <Button

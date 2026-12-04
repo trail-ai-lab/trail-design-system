@@ -25,6 +25,8 @@ import { PanelToggle } from "@/components/patterns/panel-toggle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
 import type { StudentInsight } from "@/components/slai/student-insight-card"
+import { overallVerdict } from "@/components/slai/lib/verdict"
+import { STANDARDS } from "./_standard-fixtures"
 import { cn } from "@/lib/utils"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
@@ -149,58 +151,197 @@ const GROUPS: TranscriptGroup[] = [
   },
 ]
 
-// Live goal results for Group 1 (the session's standard is set)
-const LIVE_GOAL = {
+// Live goal results for Group 1: the session objective, two standards,
+// WIDA for English learners, cultural connections and academic language.
+const LIVE_OBJECTIVE =
+  "Students explain, with their measurements, how the ramp's angle changes the ball's speed."
+const LIVE_GOALS = ["7.RP.1", "7.RP.2a"].map((code) => ({
   heading: "Grade 7 · Ratios and Proportional Relationships",
-  code: "7.RP.2",
-  description:
-    "Recognize and represent proportional relationships between quantities.",
+  code,
+  description: STANDARDS.find((s) => s.code === code)!.text,
+}))
+
+/** A student's result with its overall verdict: the weakest standard. */
+function liveInsight(
+  student: Omit<StudentInsight, "standard"> & {
+    standards: NonNullable<StudentInsight["standards"]>
+  }
+): StudentInsight {
+  const verdicts = student.standards.map((r) => r.verdict)
+  return {
+    ...student,
+    standard: verdicts.every((v) => v === null)
+      ? { verdict: null, noVerdictReason: "Said too little to judge" }
+      : { verdict: overallVerdict(verdicts) },
+  }
 }
+
 const LIVE_INSIGHTS: StudentInsight[] = [
-  {
+  liveInsight({
     id: "aarav",
     name: "Aarav",
     primaryLanguage: "English",
     words: 96,
-    standard: {
+    objective: {
       verdict: "partial",
       reasoning:
-        "Aarav linked a steeper ramp to a faster ball but hasn't compared the times as a ratio yet.",
+        "Aarav linked a steeper ramp to a faster ball but hasn't used the group's times to show it.",
+      evidence: [
+        {
+          quote: "Gravity pulls the ball down the ramp, so it speeds up.",
+          time: "3:40 PM",
+        },
+        {
+          quote: "The steep one was way faster, like twice as fast.",
+          time: "3:46 PM",
+        },
+      ],
     },
-    evidence: [
+    standards: [
       {
-        quote: "Gravity pulls the ball down the ramp, so it speeds up.",
-        time: "3:40 PM",
+        code: "7.RP.1",
+        verdict: "partial",
+        reasoning:
+          "Aarav compared distance and time but didn't work out a speed per second.",
+        evidence: [
+          {
+            quote: "It went the whole meter in two seconds on the steep one.",
+            time: "3:45 PM",
+          },
+        ],
+      },
+      {
+        code: "7.RP.2a",
+        verdict: "not-yet",
+        reasoning:
+          'Aarav said "twice as fast" without checking whether doubling the angle doubles the speed.',
+        evidence: [
+          {
+            quote: "The steep one was way faster, like twice as fast.",
+            time: "3:46 PM",
+          },
+        ],
       },
     ],
-  },
-  {
+    widaLevel: null,
+    academicTerms: [
+      { term: "gravity" },
+      { term: "speeds up" },
+      { term: "meter" },
+    ],
+    culturalConnections: [],
+    actionPrompt:
+      'Ask Aarav to check "twice as fast" against the times they recorded.',
+  }),
+  liveInsight({
     id: "mia",
     name: "Mia",
     primaryLanguage: "Marathi",
     words: 61,
-    standard: {
+    objective: {
       verdict: "not-yet",
       reasoning:
-        "Mia planned the measurements but hasn't related the quantities.",
+        "Mia predicted a steeper ramp makes the ball faster but hasn't used a measurement yet.",
+      evidence: [
+        {
+          quote: "उताराचा कोन वाढवला तर चेंडू वेगाने जाईल.",
+          translation:
+            "If we increase the angle of the ramp, the ball will go faster.",
+          language: "Marathi",
+          time: "3:41 PM",
+        },
+      ],
     },
-    evidence: [
+    standards: [
       {
-        quote: "मी कोन मोजतो, तू वेळ नोंदव.",
-        translation: "I will measure the angle, you record the time.",
+        code: "7.RP.1",
+        verdict: "partial",
+        reasoning:
+          "Mia split the work into angle and time, the two quantities to compare, but hasn't compared them yet.",
+        evidence: [
+          {
+            quote: "मी कोन मोजतो, तू वेळ नोंदव.",
+            translation: "I will measure the angle, you record the time.",
+            language: "Marathi",
+            time: "3:44 PM",
+          },
+          {
+            quote: "Thirty degree, two second.",
+            time: "3:47 PM",
+          },
+        ],
+      },
+      {
+        code: "7.RP.2a",
+        verdict: "not-yet",
+        reasoning:
+          "Mia hasn't said whether speed grows in the same ratio as the angle.",
+      },
+    ],
+    widaLevel: {
+      score: 2.3,
+      gradeCluster: "6–8",
+      reasoning:
+        "Mia used short English phrases with numbers and units and explained her idea in Marathi.",
+      criteria: [
+        {
+          criterion: "Organization of language",
+          level: 2,
+          reasoning: "Gave a measurement but didn't connect it to a claim.",
+          evidence: [{ quote: "Thirty degree, two second.", time: "3:47 PM" }],
+        },
+        {
+          criterion: "Density of language",
+          level: 2,
+          reasoning: "Short phrases of a number and a unit.",
+          evidence: [{ quote: "Thirty degree, two second.", time: "3:47 PM" }],
+        },
+        {
+          criterion: "Precision of language",
+          level: 3,
+          reasoning: "Named the right units for angle and time.",
+          evidence: [{ quote: "Thirty degree, two second.", time: "3:47 PM" }],
+        },
+        {
+          criterion: "Cohesion of language",
+          level: null,
+          notRatedReason: "Not enough English to rate",
+        },
+      ],
+      functions: ["Explain"],
+    },
+    academicTerms: [
+      { term: "कोन", language: "MR" },
+      { term: "उतार", language: "MR" },
+      { term: "degree" },
+    ],
+    culturalConnections: [
+      {
+        description:
+          "Mia compared the ramp to the steep ghat roads near her grandparents' village, where buses go slowly downhill.",
+        quote: "आमच्या गावाकडच्या घाटात बस खाली येताना ब्रेक लावते.",
+        translation:
+          "In the ghat near our village, the bus brakes when it comes down.",
         language: "Marathi",
-        time: "3:44 PM",
+        time: "3:43 PM",
       },
     ],
     actionPrompt: "Ask Mia what happens to the time when the angle doubles.",
-  },
-  {
+  }),
+  liveInsight({
     id: "jordan",
     name: "Jordan",
     primaryLanguage: "English",
     words: 12,
-    standard: { verdict: null, noVerdictReason: "Said too little to judge" },
-  },
+    objective: { verdict: null, noVerdictReason: "Said too little to judge" },
+    standards: [
+      { code: "7.RP.1", verdict: null },
+      { code: "7.RP.2a", verdict: null },
+    ],
+    widaLevel: null,
+    academicTerms: [],
+    culturalConnections: [],
+  }),
 ]
 
 const SUMMARIES: Record<string, string> = {
@@ -457,7 +598,8 @@ function ActiveSessionPage({
             >
               <GoalsPanel
                 standardLabel="CCSS"
-                goal={LIVE_GOAL}
+                objective={LIVE_OBJECTIVE}
+                goals={LIVE_GOALS}
                 students={scope === "group-1" ? LIVE_INSIGHTS : []}
                 provisional
                 checkedAt="3:45 PM"
@@ -586,8 +728,9 @@ type Story = StoryObj
 export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
 /** "Summary & Q&A" off: the transcript takes the whole page. Its own toggle
  * is disabled while it's the only panel showing. */
-/** The Goals tab: each student's progress on the session's standard so far
- * (provisional until the recording is uploaded). Group 2 shows the
+/** The Goals tab: each student's progress so far on every session goal (the
+ * objective, each standard, WIDA), plus cultural connections and academic
+ * language (provisional until the recording is uploaded). Group 2 shows the
  * not-checked-yet state, with a student who has no voice sample. */
 export const Goals: Story = {
   render: () => <ActiveSessionPage defaultTab="goals" />,

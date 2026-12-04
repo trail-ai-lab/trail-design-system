@@ -36,6 +36,17 @@ export function weakestVerdict(verdicts: Verdict[]): Verdict {
   return "met"
 }
 
+/**
+ * A student's overall verdict across several standards: the weakest of
+ * those with a verdict, or null when none has one.
+ */
+export function overallVerdict(
+  verdicts: Array<Verdict | null>
+): Verdict | null {
+  const judged = verdicts.filter((v): v is Verdict => v !== null)
+  return judged.length > 0 ? weakestVerdict(judged) : null
+}
+
 /** Numeric encoding for charting a verdict over time. */
 export const VERDICT_VALUE: Record<Verdict, number> = {
   "not-yet": 0,

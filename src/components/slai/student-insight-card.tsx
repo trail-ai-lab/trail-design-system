@@ -14,10 +14,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import { Progress } from "@/components/ui/progress"
+import { SectionLabel } from "@/components/patterns/section-label"
 import { InsightItem, TranscriptQuote } from "@/components/slai/insight-blocks"
-import { VerdictBadge } from "@/components/slai/verdict-badge"
-import { weakestVerdict, type Verdict } from "@/components/slai/lib/verdict"
+import { VerdictBadge, VerdictIcon } from "@/components/slai/verdict-badge"
+import {
+  VERDICT_LABELS,
+  overallVerdict,
+  widaLabel,
+  type Verdict,
+} from "@/components/slai/lib/verdict"
 
 export interface AcademicTerm {
   term: string
@@ -37,16 +42,72 @@ export interface StudentEvidence {
   time?: string
 }
 
+/** A student's result on one session goal: the objective or a standard. */
+export interface StudentGoalResult {
+  /** null when there's no verdict on this goal */
+  verdict: Verdict | null
+  reasoning?: string
+  /** Why there's no verdict, e.g. "Didn't discuss it" */
+  noVerdictReason?: string
+  /** The student's words that back this verdict */
+  evidence?: StudentEvidence[]
+}
+
+/** A student's verdict on one of the session's standards. */
+export interface StudentStandardResult extends StudentGoalResult {
+  /** The standard's code, e.g. "7.RP.2a" */
+  code: string
+}
+
+/** Where a student tied the topic to their own life, family or community. */
+export interface StudentCulturalConnection extends Partial<StudentEvidence> {
+  /** The connection and how it relates to the topic, in one sentence */
+  description: string
+}
+
+/** One WIDA criterion, rated 1–6 from the student's English. */
+export interface StudentWidaCriterion {
+  /** e.g. "Cohesion of language" */
+  criterion: string
+  /** 1–6; null when it isn't rated */
+  level: number | null
+  /** Why it isn't rated, e.g. "Not enough evidence" */
+  notRatedReason?: string
+  reasoning?: string
+  /** The student's English words behind the level */
+  evidence?: StudentEvidence[]
+}
+
+/**
+ * An English learner's WIDA speaking level. WIDA levels describe where a
+ * learner is, not whether they passed, so it shows neutrally ("2.3
+ * Emerging"), never as Met / Partial / Not yet.
+ */
+export interface StudentWidaLevel {
+  /** Mean of the rated criteria, 1–6 to one decimal; null when not scored */
+  score: number | null
+  /** Why there's no score, e.g. "Too few criteria rated" */
+  notScoredReason?: string
+  /** Grade-level cluster rated against, e.g. "6–8" */
+  gradeCluster?: string
+  /** What stood out in their English */
+  reasoning?: string
+  criteria?: StudentWidaCriterion[]
+  /** Language functions heard, e.g. ["Explain", "Argue"] */
+  functions?: string[]
+}
+
 export interface StudentInsight {
   id: string
   name: string
   /** e.g. "Spanish"; omit when unknown */
   primaryLanguage?: string
-  /** Words the student said; the bar compares students in the group */
+  /** @deprecated Not shown: the card no longer has a participation bar. */
   words?: number
-  /** @deprecated Use `words`. Share of the group's talk time, 0-100; the
-   * bar shows it when `words` is absent. */
+  /** @deprecated Not shown: the card no longer has a participation bar. */
   talkTimePct?: number
+  /** The overall verdict on the session's standards. With several, use
+   * the weakest (`overallVerdict`) and list each in `standards`. */
   standard: {
     /** null when there's no verdict, e.g. they said too little */
     verdict: Verdict | null
@@ -54,14 +115,29 @@ export interface StudentInsight {
     /** Why there's no verdict, e.g. "Said too little to judge" */
     noVerdictReason?: string
   }
-  /** WIDA verdict and score, when language proficiency is measured too;
-   * null for a native English speaker (a "Native English" badge) */
+  /** One result per standard when the session works on several; each gets
+   * its own section in the open card */
+  standards?: StudentStandardResult[]
+  /** The result on the session objective, when it is checked too */
+  objective?: StudentGoalResult
+  /** WIDA speaking level, when English learners are rated; null for a
+   * native English speaker (a "Native English" badge). Omit when WIDA isn't
+   * rated. */
+  widaLevel?: StudentWidaLevel | null
+  /** @deprecated Use `widaLevel`: this shows the level as a verdict color
+   * and counts it toward "Not yet". Ignored when `widaLevel` is given. */
   wida?: { verdict: Verdict; score: number; reasoning?: string } | null
+  /** The student's words that back `standard`. With `standards`, put each
+   * standard's quotes in its `evidence`; these show under "What {name} said". */
   evidence?: StudentEvidence[]
+  /** Academic vocabulary they used; an empty list shows "None heard", omit
+   * it when it wasn't looked for */
   academicTerms?: AcademicTerm[]
   /** Suggested next step for the teacher */
   actionPrompt?: string
-  /** How the student connected the topic to their own background */
+  /** Where they tied the topic to their own life, each with their words */
+  culturalConnections?: StudentCulturalConnection[]
+  /** @deprecated Use `culturalConnections: [{ description }]`. */
   culturalContext?: string
   /** @deprecated Use `evidence: [{ quote }]`. */
   transcriptQuote?: string
@@ -75,18 +151,22 @@ export function studentCardId(studentId: string) {
 }
 
 /**
- * One student's result against the session's standard. Collapsed it shows
- * the name, language, how much they said and the verdict (or why there is
- * none); expanded it adds the reasoning, the quotes that back it, academic
- * terms they used and a next step. Students marked "Not yet" (on the
- * standard or WIDA) get an emphasized border. With nothing to expand, the
- * card doesn't open.
+ * One student's results on the session's goals. Collapsed it shows the
+ * name, language, a badge per kind of goal (objective,
+ * the standards — the weakest when there are several — and the WIDA level)
+ * and a globe when they made a cultural connection. Expanded it gives each
+ * goal its own section — "Session objective", "{standardLabel} {code}" for
+ * each standard — with its verdict, reasoning and the quotes behind it, then
+ * "WIDA speaking" (level, each criterion with its quotes, functions heard),
+ * "Cultural connection", "Academic language used" and a "Next step".
+ * Students marked "Not yet" on the objective or a standard get an
+ * emphasized border; a WIDA level never does, since it isn't pass/fail. With
+ * nothing to expand, the card doesn't open.
  */
 function StudentInsightCard({
   student,
   standardLabel,
-  maxWords,
-  maxTalkTimePct = 100,
+  standardCode,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
@@ -95,11 +175,12 @@ function StudentInsightCard({
   student: StudentInsight
   /** Name of the standard being measured, e.g. "CCSS" */
   standardLabel: string
-  /** Most words any student in the group said; scales the bar. Defaults to
-   * this student's own count (a full bar). */
+  /** The session's standard, e.g. "7.RP.2a", for the section title when
+   * there is one standard (no `standards`) */
+  standardCode?: string
+  /** @deprecated No effect: the card no longer has a participation bar. */
   maxWords?: number
-  /** @deprecated Use `words` and `maxWords`. Largest talk-time share in the
-   * group; scales the bar for `talkTimePct`. */
+  /** @deprecated No effect: the card no longer has a participation bar. */
   maxTalkTimePct?: number
   open?: boolean
   defaultOpen?: boolean
@@ -111,37 +192,62 @@ function StudentInsightCard({
     defaultValue: defaultOpen,
     onChange: onOpenChange,
   })
-  const { standard, academicTerms = [] } = student
+  const { standard, academicTerms, standards = [], objective } = student
   const evidence =
     student.evidence ??
     (student.transcriptQuote ? [{ quote: student.transcriptQuote }] : [])
+  const widaLevel = student.widaLevel ?? undefined
+  // 3.11 data: a verdict-colored WIDA, only when there's no `widaLevel`
+  const legacyWida =
+    student.widaLevel === undefined ? (student.wida ?? undefined) : undefined
+  const cultural =
+    student.culturalConnections ??
+    (student.culturalContext ? [{ description: student.culturalContext }] : [])
+  // One section per goal: the objective, then each standard (or the one)
+  const goals: Array<
+    StudentGoalResult & { key: string; title: string; code?: string }
+  > = [
+    ...(objective
+      ? [{ ...objective, key: "objective", title: "Session objective" }]
+      : []),
+    ...(standards.length > 0
+      ? standards.map((result) => ({
+          ...result,
+          key: `standard-${result.code}`,
+          title: standardLabel,
+        }))
+      : standard.verdict || standard.reasoning || evidence.length > 0
+        ? [
+            {
+              ...standard,
+              evidence,
+              key: "standard",
+              title: standardLabel,
+              code: standardCode,
+            },
+          ]
+        : []),
+  ]
+  // With per-standard results, any overall quotes go in their own section
+  const looseEvidence = standards.length > 0 ? evidence : []
   const hasDetail =
-    Boolean(standard.reasoning) ||
-    evidence.length > 0 ||
-    academicTerms.length > 0 ||
+    goals.some(
+      (goal) => goal.verdict || goal.reasoning || goal.evidence?.length
+    ) ||
+    Boolean(widaLevel) ||
+    Boolean(legacyWida?.reasoning) ||
+    looseEvidence.length > 0 ||
+    Boolean(academicTerms?.length) ||
+    cultural.length > 0 ||
     Boolean(student.actionPrompt) ||
-    Boolean(student.culturalContext) ||
     Boolean(student.note)
   const needsAttention =
-    weakestVerdict(
-      [standard.verdict, student.wida?.verdict].filter(
-        (verdict): verdict is Verdict => Boolean(verdict)
-      )
-    ) === "not-yet"
-  // Words said, or (older data) a share of the group's talk time
-  const bar =
-    student.words !== undefined
-      ? {
-          share: (student.words / Math.max(1, maxWords ?? student.words)) * 100,
-          label: `${student.words} words`,
-        }
-      : {
-          share:
-            maxTalkTimePct > 0
-              ? ((student.talkTimePct ?? 0) / maxTalkTimePct) * 100
-              : 0,
-          label: `${student.talkTimePct ?? 0}% of group talk time`,
-        }
+    overallVerdict([
+      standard.verdict,
+      objective?.verdict ?? null,
+      legacyWida?.verdict ?? null,
+      ...standards.map((result) => result.verdict),
+    ]) === "not-yet"
 
   return (
     <Collapsible
@@ -172,22 +278,50 @@ function StudentInsightCard({
               {student.primaryLanguage}
             </span>
           )}
-          <Progress
-            value={Math.min(100, bar.share)}
-            aria-label={bar.label}
-            title={bar.label}
-            className="h-1.5 w-20"
-          />
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
-            {student.wida ? (
+            {cultural.length > 0 && (
+              <span title="Made a cultural connection">
+                <GlobeIcon
+                  aria-hidden
+                  className="size-4 text-muted-foreground"
+                />
+                <span className="sr-only">Made a cultural connection</span>
+              </span>
+            )}
+            {objective &&
+              (objective.verdict ? (
+                <VerdictBadge
+                  label="Objective"
+                  verdict={objective.verdict}
+                  reasoning={objective.reasoning}
+                />
+              ) : (
+                <Badge variant="outline" className="text-muted-foreground">
+                  Objective · {objective.noVerdictReason ?? "No verdict"}
+                </Badge>
+              ))}
+            {widaLevel ? (
+              <Badge
+                variant="outline"
+                className={cn(
+                  widaLevel.score === null && "text-muted-foreground"
+                )}
+              >
+                WIDA ·{" "}
+                {widaLevel.score !== null
+                  ? `${widaLevel.score.toFixed(1)} ${widaLabel(widaLevel.score)}`
+                  : (widaLevel.notScoredReason ?? "Not scored")}
+              </Badge>
+            ) : legacyWida ? (
               <VerdictBadge
                 label="WIDA"
-                verdict={student.wida.verdict}
-                score={student.wida.score}
-                reasoning={student.wida.reasoning}
+                verdict={legacyWida.verdict}
+                score={legacyWida.score}
+                reasoning={legacyWida.reasoning}
               />
             ) : (
-              student.wida === null && (
+              (student.widaLevel === null ||
+                (student.widaLevel === undefined && student.wida === null)) && (
                 <Badge variant="outline">Native English</Badge>
               )
             )}
@@ -214,52 +348,198 @@ function StudentInsightCard({
           </span>
         </CollapsibleTrigger>
         {hasDetail && (
-          <CollapsibleContent className="flex flex-col gap-3 border-t border-border px-(--card-spacing) py-3 text-sm">
-            {standard.reasoning && <p>{standard.reasoning}</p>}
-            {student.culturalContext && (
-              <InsightItem
-                icon={<GlobeIcon className="text-muted-foreground" />}
-                label="Cultural connection"
+          <CollapsibleContent className="flex flex-col divide-y divide-border border-t border-border px-(--card-spacing) text-sm *:py-3">
+            {goals.map((goal) => (
+              <DetailSection
+                key={goal.key}
+                title={goal.title}
+                code={goal.code}
+                status={
+                  goal.verdict ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <VerdictIcon verdict={goal.verdict} />
+                      {VERDICT_LABELS[goal.verdict]}
+                    </span>
+                  ) : (
+                    (goal.noVerdictReason ?? "No verdict")
+                  )
+                }
               >
-                {student.culturalContext}
-              </InsightItem>
-            )}
-            {evidence.map((item, index) => (
-              <TranscriptQuote
-                key={index}
-                label={[`${student.name} said`, item.language, item.time]
-                  .filter(Boolean)
-                  .join(" · ")}
-                quote={item.quote}
-                translation={item.translation}
-              />
+                {goal.reasoning && <p>{goal.reasoning}</p>}
+                <Quotes evidence={goal.evidence} />
+              </DetailSection>
             ))}
-            {academicTerms.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {academicTerms.map(({ term, language }) => (
-                  <Badge key={term} variant="outline" className="font-mono">
-                    &ldquo;{term}&rdquo;
-                    {language && (
-                      <span className="text-muted-foreground">
-                        · {language}
-                      </span>
+            {widaLevel && <WidaSection level={widaLevel} />}
+            {legacyWida && (
+              <DetailSection
+                title="WIDA"
+                status={`Level ${legacyWida.score.toFixed(1)} · ${widaLabel(legacyWida.score)}`}
+              >
+                {legacyWida.reasoning && <p>{legacyWida.reasoning}</p>}
+              </DetailSection>
+            )}
+            {looseEvidence.length > 0 && (
+              <DetailSection title={`What ${student.name} said`}>
+                <Quotes evidence={looseEvidence} />
+              </DetailSection>
+            )}
+            {cultural.length > 0 && (
+              <DetailSection
+                title="Cultural connection"
+                icon={<GlobeIcon className="text-muted-foreground" />}
+              >
+                {cultural.map((item, index) => (
+                  <div key={index} className="flex flex-col gap-2">
+                    <p>{item.description}</p>
+                    {item.quote && (
+                      <Quotes evidence={[item as StudentEvidence]} />
                     )}
-                  </Badge>
+                  </div>
                 ))}
+              </DetailSection>
+            )}
+            {academicTerms && (
+              <DetailSection title="Academic language used">
+                {academicTerms.length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {academicTerms.map(({ term, language }) => (
+                      <li key={term}>
+                        <Badge variant="outline" className="font-mono">
+                          &ldquo;{term}&rdquo;
+                          {language && (
+                            <span className="text-muted-foreground">
+                              · {language}
+                            </span>
+                          )}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">None heard this time.</p>
+                )}
+              </DetailSection>
+            )}
+            {(student.note || student.actionPrompt) && (
+              <div className="flex flex-col gap-3">
+                {student.note && (
+                  <p className="text-xs text-muted-foreground">
+                    {student.note}
+                  </p>
+                )}
+                {student.actionPrompt && (
+                  <InsightItem
+                    icon={<LightbulbIcon className="text-info" />}
+                    label="Next step"
+                  >
+                    <span className="font-medium">{student.actionPrompt}</span>
+                  </InsightItem>
+                )}
               </div>
-            )}
-            {student.note && (
-              <p className="text-xs text-muted-foreground">{student.note}</p>
-            )}
-            {student.actionPrompt && (
-              <InsightItem icon={<LightbulbIcon className="text-info" />}>
-                <span className="font-medium">{student.actionPrompt}</span>
-              </InsightItem>
             )}
           </CollapsibleContent>
         )}
       </Card>
     </Collapsible>
+  )
+}
+
+/** "WIDA speaking": the level (or why there's none), what stood out, each
+ * criterion with its level and quotes, and the functions heard. */
+function WidaSection({ level }: { level: StudentWidaLevel }) {
+  return (
+    <DetailSection
+      title="WIDA speaking"
+      status={
+        level.score !== null
+          ? `Level ${level.score.toFixed(1)} · ${widaLabel(level.score)}`
+          : (level.notScoredReason ?? "Not scored")
+      }
+    >
+      {level.gradeCluster && (
+        <p className="text-xs text-muted-foreground">
+          Grades {level.gradeCluster}
+        </p>
+      )}
+      {level.reasoning && <p>{level.reasoning}</p>}
+      {level.criteria && level.criteria.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {level.criteria.map((criterion) => (
+            <li key={criterion.criterion} className="flex flex-col gap-1.5">
+              <p className="text-xs">
+                <span className="font-medium">{criterion.criterion}</span>
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {criterion.level !== null
+                    ? `Level ${criterion.level}`
+                    : (criterion.notRatedReason ?? "Not rated")}
+                </span>
+              </p>
+              {criterion.reasoning && (
+                <p className="text-muted-foreground">{criterion.reasoning}</p>
+              )}
+              <Quotes evidence={criterion.evidence} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {level.functions && level.functions.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Language functions heard: {level.functions.join(", ")}
+        </p>
+      )}
+    </DetailSection>
+  )
+}
+
+/** The student's quotes, each labelled with its language and time. */
+function Quotes({ evidence = [] }: { evidence?: StudentEvidence[] }) {
+  return evidence.map((item, index) => {
+    const label = [item.language, item.time].filter(Boolean).join(" · ")
+    return (
+      <TranscriptQuote
+        key={index}
+        label={label || undefined}
+        quote={item.quote}
+        translation={item.translation}
+      />
+    )
+  })
+}
+
+/** One titled part of an open card: a goal, cultural connection, academic
+ * language. `status` sits after the title, e.g. the goal's verdict. */
+function DetailSection({
+  title,
+  code,
+  status,
+  icon,
+  children,
+}: {
+  title: string
+  /** A standard's code after the title, kept in its own case */
+  code?: string
+  status?: React.ReactNode
+  icon?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&_svg]:size-3.5">
+        {icon}
+        <SectionLabel asChild>
+          <h4>
+            {title}
+            {code && " "}
+            {code && <span className="normal-case">{code}</span>}
+          </h4>
+        </SectionLabel>
+        {status && (
+          <span className="text-xs text-muted-foreground">{status}</span>
+        )}
+      </div>
+      {children}
+    </section>
   )
 }
 

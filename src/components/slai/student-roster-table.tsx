@@ -400,8 +400,11 @@ function StudentRosterTable({
                   <TableCell className="hidden text-muted-foreground md:table-cell">
                     <span className="flex items-center gap-2">
                       {student.language ?? "—"}
-                      {student.isNativeEnglish && (
+                      {student.isNativeEnglish === true && (
                         <Badge variant="secondary">Native English</Badge>
+                      )}
+                      {student.isNativeEnglish === false && (
+                        <Badge variant="secondary">English learner</Badge>
                       )}
                     </span>
                   </TableCell>

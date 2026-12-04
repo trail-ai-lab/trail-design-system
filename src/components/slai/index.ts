@@ -25,7 +25,11 @@ export {
 export { LanguageSettingsSheet } from "./language-settings-sheet"
 export type { LanguageOption, LanguageOptions } from "./lib/language-option"
 export { NewSessionForm } from "./new-session-form"
-export { StandardPicker, type StandardOption } from "./standard-picker"
+export {
+  StandardMultiPicker,
+  StandardPicker,
+  type StandardOption,
+} from "./standard-picker"
 export { RecordingControl, type RecordingState } from "./recording-control"
 export { LiveWaveform } from "./live-waveform"
 export { GroupSetupForm, type GroupMember } from "./group-setup-form"
@@ -180,6 +184,7 @@ export {
   widaLabel,
   widaVerdict,
   weakestVerdict,
+  overallVerdict,
   type Verdict,
 } from "./lib/verdict"
 export type {
@@ -194,10 +199,21 @@ export {
   StudentInsightCard,
   studentCardId,
   type StudentInsight,
+  type StudentStandardResult,
+  type StudentGoalResult,
+  type StudentCulturalConnection,
+  type StudentWidaLevel,
+  type StudentWidaCriterion,
   type StudentEvidence,
   type AcademicTerm,
 } from "./student-insight-card"
-export { SessionGoalCard } from "./session-goal-card"
+export {
+  SessionGoalCard,
+  type SessionGoalStandard,
+  type SessionGoalWida,
+  type SessionGoalCultural,
+  type GoalCounts,
+} from "./session-goal-card"
 export {
   GoalsPanel,
   type GoalsPanelGoal,

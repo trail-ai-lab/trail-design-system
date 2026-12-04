@@ -28,6 +28,50 @@ type Story = StoryObj<typeof SessionGoalCard>
 
 export const Default: Story = {}
 
+/** The objective, then several standards, each with its own tally. */
+export const SeveralStandards: Story = {
+  args: {
+    languageObjective: undefined,
+    standardCode: undefined,
+    standardDescription: undefined,
+    objective:
+      "Students decide whether a recipe table is proportional and explain what the constant means.",
+    standardLabel: "CCSS",
+    standards: [
+      {
+        code: "7.RP.1",
+        heading: "Grade 7 · Ratios and Proportional Relationships",
+        description: "Compute unit rates associated with ratios of fractions.",
+        counts: { met: 2, partial: 1, notYet: 0, total: 4 },
+      },
+      {
+        code: "7.RP.2a",
+        heading: "Grade 7 · Ratios and Proportional Relationships",
+        description:
+          "Decide whether two quantities are in a proportional relationship.",
+        counts: { met: 1, partial: 1, notYet: 1, total: 4 },
+      },
+    ],
+    counts: { met: 1, partial: 1, notYet: 1, total: 4 },
+  },
+}
+
+/** Every kind of goal: the objective and each standard with tallies, WIDA
+ * and cultural connections. */
+export const AllGoals: Story = {
+  args: {
+    ...SeveralStandards.args,
+    objectiveCounts: { met: 1, partial: 1, notYet: 1, total: 4 },
+    wida: { scored: 2, average: 3.15 },
+    culturalConnections: { students: 1, total: 4 },
+  },
+}
+
+/** Collapsed: the objective and a badge per goal. */
+export const AllGoalsCollapsed: Story = {
+  args: { ...AllGoals.args, defaultOpen: false },
+}
+
 export const Collapsed: Story = { args: { defaultOpen: false } }
 
 /** Zero "partial" / "not yet" counts are left out of the tally. */

@@ -1,15 +1,21 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect } from "storybook/test"
+import { expect, within } from "storybook/test"
 
 import { GoalsPanel } from "@/components/slai/goals-panel"
-import { StandardPicker } from "@/components/slai/standard-picker"
+import {
+  StandardMultiPicker,
+  StandardPicker,
+} from "@/components/slai/standard-picker"
 import { STANDARDS } from "./_standard-fixtures"
 import {
   GOAL,
   INSIGHTS,
   LEGACY_GOAL,
   LEGACY_INSIGHTS,
+  MULTI_GOALS,
+  MULTI_INSIGHTS,
+  OBJECTIVE,
 } from "./_student-fixtures"
 
 const meta: Meta<typeof GoalsPanel> = {
@@ -46,6 +52,63 @@ export const WithStandardPicker: Story = {
       />
     ),
     checkedAt: "Nov 25, 2:14 PM",
+    onCheck: () => {},
+  },
+}
+
+/** The teacher's objective heads the goal card. */
+export const WithObjective: Story = { args: { objective: OBJECTIVE } }
+
+/**
+ * A session with several standards: the overview has a column per standard,
+ * the goal card a tally per standard, and each student's card a verdict per
+ * standard. Students sort by their weakest.
+ */
+export const SeveralStandards: Story = {
+  args: {
+    objective: OBJECTIVE,
+    goals: MULTI_GOALS,
+    students: MULTI_INSIGHTS,
+    standardPicker: (
+      <StandardMultiPicker
+        aria-label="Session standards"
+        standards={STANDARDS}
+        defaultValue={MULTI_GOALS.map((g) => g.code)}
+      />
+    ),
+    checkedAt: "Nov 25, 2:14 PM",
+    onCheck: () => {},
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByText("Session standards")).toBeVisible()
+    await expect(canvas.getByText(OBJECTIVE)).toBeVisible()
+    await expect(
+      canvas.getByRole("columnheader", { name: "CCSS 7.RP.2a" })
+    ).toBeVisible()
+    const goalCard = within(
+      canvasElement.querySelector<HTMLElement>(
+        '[data-slot="session-goal-card"]'
+      )!
+    )
+    for (const goal of [
+      "Session objective",
+      "CCSS 7.RP.1",
+      "CCSS 7.RP.2a",
+      "WIDA speaking",
+      "Cultural connections",
+    ]) {
+      await expect(goalCard.getByRole("heading", { name: goal })).toBeVisible()
+    }
+    await expect(goalCard.getByText("1 of 4 made one.")).toBeVisible()
+  },
+}
+
+/** Before the first check, with several standards. */
+export const SeveralStandardsNotChecked: Story = {
+  args: {
+    objective: OBJECTIVE,
+    goals: MULTI_GOALS,
+    students: [],
     onCheck: () => {},
   },
 }

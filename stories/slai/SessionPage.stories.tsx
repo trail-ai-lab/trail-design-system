@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
-import { GOAL, INSIGHTS } from "./_student-fixtures"
+import { MULTI_GOALS, MULTI_INSIGHTS, OBJECTIVE } from "./_student-fixtures"
 import { ActivityLogCard } from "@/components/slai/activity-log-card"
 import { AppShell } from "@/components/slai/app-shell"
 import { AudioPlayerCard } from "@/components/slai/audio-player-card"
@@ -555,8 +555,9 @@ function SessionReviewPage() {
                   >
                     <GoalsPanel
                       standardLabel="CCSS"
-                      students={INSIGHTS}
-                      goal={GOAL}
+                      students={MULTI_INSIGHTS}
+                      objective={OBJECTIVE}
+                      goals={MULTI_GOALS}
                       checkedAt="Aug 21, 4:12 PM"
                       onCheck={() => {}}
                     />

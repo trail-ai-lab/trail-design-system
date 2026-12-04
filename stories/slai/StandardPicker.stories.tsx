@@ -60,7 +60,8 @@ export const SearchEveryGrade: Story = {
   },
 }
 
-/** Controlled: the choice shows on the trigger. */
+/** Controlled: the choice shows on the trigger. To pick several, see
+ * **SLAI/StandardMultiPicker**. */
 export const Controlled: Story = {
   render: (args) => {
     const [value, setValue] = React.useState<string | null>(null)

@@ -5,6 +5,113 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+## 3.12.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.12.0`.
+
+### Minor Changes
+
+- **`StandardMultiPicker`** (new, `…/slai`): pick any number of content standards from the same
+  list as `StandardPicker` (domains, grade switch, search across grades); the list stays open while
+  picking. Chosen standards are listed under the trigger, each named with its set ("CCSS 7.RP.2a"),
+  its text and a remove button. `standardLabel` (default "CCSS") names the set; `value` /
+  `defaultValue` / `onValueChange` take codes in the order picked. Stories:
+  **SLAI/StandardMultiPicker**.
+- **`NewSessionForm` session goals:** a "Session goals" section replaces "Standard". It always has a
+  free-text **Session objective** (optional; `objective` / `defaultObjective` /
+  `onObjectiveChange`), and with `standards` a **"CCSS standards"** field that picks several
+  (`standardCodes` / `defaultStandardCodes` / `onStandardCodesChange`; `standardLabel` renames
+  "CCSS", e.g. "NGSS"). `onStartSession` now also gets `objective` (trimmed, `""` without one) and
+  `standardCodes` (empty without `standards`). Stories: **SLAI/NewSessionForm › With objective /
+  With standards / Standards chosen**.
+- **`StudentInsightCard` sections, one per goal:** an open card gives each goal its own titled
+  section with its verdict, reasoning and the quotes behind it — "Session objective", then each
+  standard ("CCSS 7.RP.2a"; with one standard, "CCSS" plus the new `standardCode` prop), then
+  "WIDA" (level and reasoning) — followed by **"Cultural connection"** (each description with the
+  student's words), **"Academic language used"** over the term chips ("None heard this time." when
+  `academicTerms` is an empty list) and "Next step". New data, all optional:
+  - `StudentInsight.objective` (`StudentGoalResult`: `verdict`, `reasoning`, `noVerdictReason`,
+    `evidence`): the result on the session objective, with an "Objective" badge in the row.
+  - `StudentStandardResult.evidence`: each standard's own quotes. Top-level `evidence` stays the
+    single standard's quotes; with `standards` it shows under "What {name} said".
+  - `StudentInsight.culturalConnections` (`StudentCulturalConnection[]`: `description` plus the
+    quote, translation, language and time); the collapsed row shows a globe when there is one.
+  - Exports `StudentGoalResult` and `StudentCulturalConnection`.
+
+  Stories: **SLAI/StudentInsightCard › All goals / Met / No academic language**.
+- **Goals tab with an objective and several standards:**
+  - `GoalsPanel` takes `objective` (heads the goal card) and `goals: GoalsPanelGoal[]` for a
+    session with several standards (in place of `goal`). The overview gets a column per standard,
+    the goal card a tally per standard, "Session standards" labels the picker slot (pass a
+    `StandardMultiPicker`), and the empty state reads "Check students against 7.RP.1 and 7.RP.2a".
+    Stories: **SLAI/GoalsPanel › Several standards / With objective**, **SLAI/Pages/Session**.
+  - `StudentInsight.standards` (`StudentStandardResult[]`: `code`, `verdict`, `reasoning`,
+    `noVerdictReason`, `evidence`): a verdict per standard, each in its own section of the open
+    card. `standard` stays the overall verdict (badge, sorting) — use the new `overallVerdict()`
+    (the weakest with a verdict, else null). Stories: **SLAI/StudentInsightCard › Several
+    standards**.
+  - `ClassOverviewGrid` `standardCodes` and `OverviewStudent.standards`: one column per standard,
+    headed "CCSS" over the code. Story: **SLAI/ClassOverviewGrid › Several standards**.
+  - `SessionGoalCard` takes `objective`, `standards: SessionGoalStandard[]` (code, description,
+    optional heading and per-standard `counts`) and `standardLabel` (codes read "CCSS 7.RP.2a");
+    `counts` is optional. With several standards, a last line tallies who met every standard. The
+    collapsed card now shows the objective with a badge per goal under it.
+  - `SessionGoalCard` lists every goal in its own row, open: "Session objective" (with
+    `objectiveCounts`), each standard, **"WIDA speaking"** (`wida`: how many English learners were
+    scored and their average level) and **"Cultural connections"** (`culturalConnections`: how many
+    students made one); the open trigger says how many goals there are. `GoalsPanel` fills these
+    from its students (`objective`, `wida`, `culturalConnections`). Exports `GoalCounts`,
+    `SessionGoalWida` and `SessionGoalCultural`. Stories: **SLAI/SessionGoalCard › Several standards
+    / All goals / All goals collapsed**.
+- **`EditStudentDialog` grade and English learner:** Grade is now a list (Not set, Kindergarten,
+  Grade 1–12; a grade saved another way, like "Grade 7", stays as its own option) and "Native
+  English speaker" is now an **English** choice of English learner / Native English speaker / Not
+  set, noting that only English learners get a WIDA speaking level. `onSubmit` gets the new
+  `RosterStudentFields.englishLearner` (`true`, `false`, or `null` when not set), so saving a student
+  no longer turns "not set" into "not a native speaker". `StudentRosterTable` shows an "English
+  learner" badge when `isNativeEnglish` is `false`. Stories: **SLAI/EditStudentDialog › English
+  learner / No grade / Other grade**.
+- **`ClassOverviewGrid` objective column:** `OverviewStudent.objective` (a verdict, `null` for "No
+  verdict") adds an **Objective** column after the student, shown when any student has it.
+  `GoalsPanel` fills it from each student's `objective`. Story: **SLAI/ClassOverviewGrid › All
+  goals**.
+- **`ClassOverviewGrid` fits narrow columns:** under 32rem wide (like Live's right column) verdicts
+  show as icons only (each keeps its name for screen readers), "No verdict" as a dash, avatars are
+  hidden, names truncate and headers are smaller, so every column fits without scrolling sideways.
+  Story: **SLAI/ClassOverviewGrid › All goals narrow**.
+- **`StudentInsightCard` has no participation bar:** the collapsed row is the name, language and
+  goal badges; the word-count / talk-time bar is gone. `GoalsPanel` no longer passes `maxWords`.
+
+- **WIDA levels shown neutrally, with their criteria:** `StudentInsight.widaLevel`
+  (`StudentWidaLevel`: `score` 1–6 or `null` with `notScoredReason`, `gradeCluster`, `reasoning`,
+  `criteria` and `functions`; `null` for a native English speaker). The card's badge reads "WIDA ·
+  2.3 Emerging" (or why there's no score) in neutral styling, and the open card has a **"WIDA
+  speaking"** section: the level, each criterion (`StudentWidaCriterion`: `level` or
+  `notRatedReason`, `reasoning`, the student's English quotes) and the language functions heard.
+  WIDA never adds the "Not yet" border. `ClassOverviewGrid` takes `OverviewStudent.widaLevel` (a
+  number, shown as "2.3 · Emerging", the number alone when narrow; `null` a dash), and `GoalsPanel`
+  fills it and the goal card's WIDA row from `widaLevel`. Exports `StudentWidaLevel` and
+  `StudentWidaCriterion`. Stories: **SLAI/StudentInsightCard › Wida criteria / Wida not scored /
+  Legacy wida verdict**, **SLAI/ClassOverviewGrid › Legacy wida verdicts**.
+
+### Deprecated
+
+- `StudentInsight.wida` and `OverviewStudent.wida`: use `widaLevel`. They show WIDA as a verdict
+  color (and the card counts it toward "Not yet"), which WIDA levels aren't; still shown when
+  `widaLevel` is absent.
+- `StudentInsight.words` / `talkTimePct` and `StudentInsightCard`'s `maxWords` / `maxTalkTimePct`:
+  no longer shown or used (the participation bar is gone). Still accepted.
+- `NewSessionForm`'s single-standard props `standardCode` / `defaultStandardCode` /
+  `onStandardCodeChange` and `onStartSession`'s `standardCode`: use `standardCodes` /
+  `defaultStandardCodes` / `onStandardCodesChange`. They still work as the first chosen standard.
+  Story: **SLAI/NewSessionForm › Legacy single standard**.
+- `SessionGoalCard`'s `languageObjective` / `standardCode` / `standardDescription`: use
+  `objective` and `standards`. They still render as one standard.
+- `StudentInsight.culturalContext`: use `culturalConnections: [{ description }]`. It still shows as
+  one connection.
+- `RosterStudentFields.isNativeEnglish`: use `englishLearner`. It is still sent, `true` only for a
+  native English speaker, so it can't tell an English learner from "not set".
+
 ## 3.11.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.11.0`.

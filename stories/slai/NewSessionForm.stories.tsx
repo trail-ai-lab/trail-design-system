@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, screen } from "storybook/test"
+import { expect, fn, screen } from "storybook/test"
 
 import { NewSessionForm } from "@/components/slai/new-session-form"
 import { PHYSICS_MATERIALS } from "./_material-fixtures"
@@ -32,6 +32,7 @@ const meta: Meta<typeof NewSessionForm> = {
   args: {
     classes: CLASSES,
     className: "w-full max-w-xl",
+    onStartSession: fn(),
   },
 }
 
@@ -111,8 +112,19 @@ export const UploadWhileCreating: Story = {
   ),
 }
 
-/** With `standards`, the form picks the session's standard (optional). */
-export const WithStandard: Story = {
+/** Every form has a "Session goals" section with a free-text objective
+ * (optional). */
+export const WithObjective: Story = {
+  args: {
+    defaultClass: "Mathematics",
+    defaultObjective:
+      "Students explain why two ratios are equivalent using a table or a double number line.",
+  },
+}
+
+/** With `standards`, "CCSS standards" picks any number of standards
+ * (optional) under the objective. */
+export const WithStandards: Story = {
   args: {
     defaultClass: "Mathematics",
     standards: STANDARDS,
@@ -120,7 +132,30 @@ export const WithStandard: Story = {
   },
 }
 
-export const StandardChosen: Story = {
+export const StandardsChosen: Story = {
+  args: {
+    defaultClass: "Mathematics",
+    standards: STANDARDS,
+    defaultObjective:
+      "Students decide whether a recipe table is proportional and explain the constant.",
+    defaultStandardCodes: ["7.RP.2a", "7.RP.1"],
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Start session" }))
+    await expect(args.onStartSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        objective:
+          "Students decide whether a recipe table is proportional and explain the constant.",
+        standardCodes: ["7.RP.2a", "7.RP.1"],
+        standardCode: "7.RP.2a",
+      })
+    )
+  },
+}
+
+/** The 3.10 single-standard props (deprecated) still work, as one chosen
+ * standard. */
+export const LegacySingleStandard: Story = {
   args: {
     defaultClass: "Mathematics",
     standards: STANDARDS,

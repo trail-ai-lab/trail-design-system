@@ -1,4 +1,6 @@
 import type { StudentInsight } from "@/components/slai/student-insight-card"
+import { overallVerdict } from "@/components/slai/lib/verdict"
+import { STANDARDS } from "./_standard-fixtures"
 import type { StudentProgressData } from "@/components/slai/lib/student-progress"
 
 /** Sample classroom shared by the student-progress and goals stories. */
@@ -66,7 +68,7 @@ export const INSIGHTS: StudentInsight[] = [
     name: "Rosa",
     primaryLanguage: "Spanish",
     words: 131,
-    wida: { verdict: "met", score: 4.1 },
+    widaLevel: { score: 4.1 },
     standard: {
       verdict: "partial",
       reasoning:
@@ -98,6 +100,252 @@ export const GOAL = {
   description:
     "Recognize and represent proportional relationships between quantities.",
 }
+
+/** A session that works on two standards, with the teacher's objective. */
+export const OBJECTIVE =
+  "Students decide whether a recipe table is proportional and explain what the constant means."
+
+export const MULTI_GOALS = ["7.RP.1", "7.RP.2a"].map((code) => {
+  const standard = STANDARDS.find((s) => s.code === code)!
+  return {
+    heading: "Grade 7 · Ratios and Proportional Relationships",
+    code,
+    description: standard.text,
+  }
+})
+
+const MULTI_RESULTS: Record<
+  string,
+  NonNullable<StudentInsight["standards"]>
+> = {
+  mei: [
+    {
+      code: "7.RP.1",
+      verdict: "partial",
+      reasoning: "Mei found the cost per cup but only by adding rows.",
+      evidence: [
+        {
+          quote: "一杯是两块钱。",
+          translation: "One cup is two dollars.",
+          language: "Mandarin",
+          time: "2:20",
+        },
+      ],
+    },
+    {
+      code: "7.RP.2a",
+      verdict: "not-yet",
+      reasoning:
+        "Mei didn't test the rows for a constant ratio or connect the table to the graph.",
+      evidence: [
+        {
+          quote: "每次都加三，所以是对的。",
+          translation: "You add three every time, so it's right.",
+          language: "Mandarin",
+          time: "3:12",
+        },
+      ],
+    },
+  ],
+  liam: [
+    {
+      code: "7.RP.1",
+      verdict: "met",
+      reasoning: "Liam worked out the unit rate for each row out loud.",
+      evidence: [
+        { quote: "So it's two thirds of a cup per batch.", time: "1:10" },
+      ],
+    },
+    {
+      code: "7.RP.2a",
+      verdict: "met",
+      reasoning:
+        "Liam tested every row and explained why the graph passes through the origin.",
+      evidence: [
+        {
+          quote:
+            "Six over four is one point five too, but nine over seven isn't.",
+          time: "1:48",
+        },
+        {
+          quote: "If you double the flour you have to double the sugar.",
+          time: "4:05",
+        },
+      ],
+    },
+  ],
+  rosa: [
+    {
+      code: "7.RP.1",
+      verdict: "met",
+      reasoning: "Rosa named the unit rate in Spanish and English.",
+      evidence: [
+        {
+          quote: "Es la tasa unitaria, the unit rate.",
+          translation: "It's the unit rate, the unit rate.",
+          language: "Spanish",
+          time: "2:45",
+        },
+      ],
+    },
+    {
+      code: "7.RP.2a",
+      verdict: "partial",
+      reasoning:
+        "Rosa found the constant but didn't say what it means for the recipe.",
+      evidence: [
+        {
+          quote: "La constante es dos tercios.",
+          translation: "The constant is two thirds.",
+          language: "Spanish",
+          time: "5:30",
+        },
+      ],
+    },
+  ],
+  noah: [
+    { code: "7.RP.1", verdict: null, noVerdictReason: "Said too little" },
+    { code: "7.RP.2a", verdict: null, noVerdictReason: "Said too little" },
+  ],
+}
+
+/** Each student's result on `OBJECTIVE`, WIDA level and cultural
+ * connections, for the several-standards stories. */
+const MULTI_EXTRAS: Record<string, Partial<StudentInsight>> = {
+  mei: {
+    objective: {
+      verdict: "not-yet",
+      reasoning:
+        "Mei decided the table was proportional because it grows by three, without explaining the constant.",
+    },
+    widaLevel: {
+      score: null,
+      notScoredReason: "Too few criteria rated",
+      gradeCluster: "6–8",
+      reasoning:
+        "Mei used short English phrases with key words (table, cup) and explained in Mandarin.",
+      criteria: [
+        {
+          criterion: "Density of language",
+          level: 2,
+          reasoning: "Short phrases naming the key items.",
+          evidence: [{ quote: "Table, three cup.", time: "2:31" }],
+        },
+        {
+          criterion: "Precision of language",
+          level: 2,
+          reasoning: "Used table and cup, but not the math terms.",
+          evidence: [{ quote: "Table, three cup.", time: "2:31" }],
+        },
+        {
+          criterion: "Organization of language",
+          level: null,
+          notRatedReason: "Not enough English to rate",
+        },
+      ],
+    },
+    culturalConnections: [],
+  },
+  liam: {
+    objective: {
+      verdict: "met",
+      reasoning:
+        "Liam decided the table isn't proportional and explained that the constant is the sugar per cup of flour.",
+    },
+    widaLevel: null,
+    culturalConnections: [],
+  },
+  rosa: {
+    objective: {
+      verdict: "partial",
+      reasoning:
+        "Rosa found the table proportional but didn't explain what the constant means.",
+    },
+    widaLevel: {
+      score: 4.2,
+      gradeCluster: "6–8",
+      reasoning:
+        "Rosa switched between Spanish and English and used precise terms like unit rate in both.",
+      criteria: [
+        {
+          criterion: "Organization of language",
+          level: 4,
+          reasoning: "Gave a claim, then the reason for it.",
+          evidence: [
+            {
+              quote: "It's proportional because every row is times two.",
+              time: "5:40",
+            },
+          ],
+        },
+        {
+          criterion: "Cohesion of language",
+          level: 4,
+          reasoning: "Linked ideas with because and so.",
+          evidence: [
+            {
+              quote: "It's proportional because every row is times two.",
+              time: "5:40",
+            },
+          ],
+        },
+        {
+          criterion: "Precision of language",
+          level: 5,
+          reasoning: "Used unit rate and proportional correctly.",
+          evidence: [{ quote: "So the unit rate is two.", time: "5:52" }],
+        },
+        {
+          criterion: "Grammatical complexity",
+          level: 4,
+          reasoning: "Joined clauses with because and so.",
+        },
+        {
+          criterion: "Density of language",
+          level: 4,
+          reasoning: "Added detail to each claim with the numbers.",
+        },
+      ],
+      functions: ["Explain", "Argue"],
+    },
+    culturalConnections: [
+      {
+        description:
+          "Rosa compared the recipe to the tamales her grandmother makes for the family: more people means more masa, in the same ratio.",
+        quote:
+          "Es como cuando mi abuela hace tamales, si somos más pone más masa y más manteca igual.",
+        translation:
+          "It's like when my grandma makes tamales: if there are more of us she adds more masa and more lard the same way.",
+        language: "Spanish",
+        time: "6:02",
+      },
+    ],
+  },
+  noah: {
+    objective: { verdict: null, noVerdictReason: "Said too little" },
+    widaLevel: null,
+    culturalConnections: [],
+  },
+}
+
+/** `INSIGHTS` checked against `OBJECTIVE` and `MULTI_GOALS`: a verdict and
+ * quotes per standard, the weakest as the overall one, the objective, WIDA
+ * and cultural connections. */
+export const MULTI_INSIGHTS: StudentInsight[] = INSIGHTS.map((student) => {
+  const standards = MULTI_RESULTS[student.id]
+  return {
+    ...student,
+    ...MULTI_EXTRAS[student.id],
+    standards,
+    evidence: undefined,
+    academicTerms: student.academicTerms ?? [],
+    standard: {
+      ...student.standard,
+      reasoning: undefined,
+      verdict: overallVerdict(standards.map((r) => r.verdict)),
+    },
+  }
+})
 
 const sessions = (
   base: Array<
