@@ -29,6 +29,54 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 
+/** Every piece of text ResetPasswordCard shows; pass some or all to translate it. */
+export interface ResetPasswordCardLabels {
+  validatingTitle: string
+  validatingDescription: string
+  doneTitle: string
+  doneDescription: string
+  invalidTitle: string
+  invalidDescription: string
+  requestNewLink: string
+  title: string
+  /** The line under the title; `email` is the account, when known */
+  description: (values: { email?: string }) => React.ReactNode
+  newPassword: string
+  passwordHint: string
+  tooShort: string
+  confirmPassword: string
+  mismatch: string
+  submit: string
+  submitting: string
+}
+
+export const defaultResetPasswordCardLabels: ResetPasswordCardLabels = {
+  validatingTitle: "Checking your link…",
+  validatingDescription: "One moment while we verify your reset link.",
+  doneTitle: "Password updated",
+  doneDescription: "Redirecting you to sign in…",
+  invalidTitle: "Link expired",
+  invalidDescription: "This reset link is invalid or has already been used.",
+  requestNewLink: "Request a new link",
+  title: "Set a new password",
+  description: ({ email }) =>
+    email ? (
+      <>
+        Choose a new password for{" "}
+        <span className="font-medium text-foreground">{email}</span>.
+      </>
+    ) : (
+      "Choose a password you haven't used here."
+    ),
+  newPassword: "New password",
+  passwordHint: "At least 6 characters.",
+  tooShort: "Use at least 6 characters.",
+  confirmPassword: "Confirm password",
+  mismatch: "Passwords don't match.",
+  submit: "Reset password",
+  submitting: "Saving…",
+}
+
 export type ResetPasswordStatus =
   "validating" | "invalid" | "ready" | "submitting" | "done"
 
@@ -44,6 +92,7 @@ function ResetPasswordCard({
   onRequestNewLink,
   error,
   email,
+  labels: labelsProp,
   className,
 }: {
   status: ResetPasswordStatus
@@ -52,8 +101,11 @@ function ResetPasswordCard({
   onSubmit?: (password: string) => void
   onRequestNewLink?: () => void
   error?: string
+  /** Overrides for the card's text, e.g. a translation */
+  labels?: Partial<ResetPasswordCardLabels>
   className?: string
 }) {
+  const labels = { ...defaultResetPasswordCardLabels, ...labelsProp }
   const uid = React.useId()
   const [password, setPassword] = React.useState("")
   const [confirm, setConfirm] = React.useState("")
@@ -63,7 +115,7 @@ function ResetPasswordCard({
 
   if (status === "validating" || status === "done") {
     return (
-      <Card className={className}>
+      <Card data-slot="reset-password-card" className={className}>
         <CardContent className="p-0">
           <Empty className="p-4" role="status">
             <EmptyHeader>
@@ -81,13 +133,13 @@ function ResetPasswordCard({
               )}
               <EmptyTitle>
                 {status === "validating"
-                  ? "Checking your link…"
-                  : "Password updated"}
+                  ? labels.validatingTitle
+                  : labels.doneTitle}
               </EmptyTitle>
               <EmptyDescription>
                 {status === "validating"
-                  ? "One moment while we verify your reset link."
-                  : "Redirecting you to sign in…"}
+                  ? labels.validatingDescription
+                  : labels.doneDescription}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -98,16 +150,16 @@ function ResetPasswordCard({
 
   if (status === "invalid") {
     return (
-      <Card className={className}>
+      <Card data-slot="reset-password-card" className={className}>
         <CardHeader className="items-center text-center">
-          <CardTitle className="text-h3">Link expired</CardTitle>
+          <CardTitle className="text-h3">{labels.invalidTitle}</CardTitle>
           <CardDescription>
-            {error ?? "This reset link is invalid or has already been used."}
+            {error ?? labels.invalidDescription}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button className="w-full" onClick={onRequestNewLink}>
-            Request a new link
+            {labels.requestNewLink}
           </Button>
         </CardContent>
       </Card>
@@ -116,19 +168,10 @@ function ResetPasswordCard({
 
   const submitting = status === "submitting"
   return (
-    <Card className={className}>
+    <Card data-slot="reset-password-card" className={className}>
       <CardHeader className="text-center">
-        <CardTitle className="text-h3">Set a new password</CardTitle>
-        <CardDescription>
-          {email ? (
-            <>
-              Choose a new password for{" "}
-              <span className="font-medium text-foreground">{email}</span>.
-            </>
-          ) : (
-            "Choose a password you haven't used here."
-          )}
-        </CardDescription>
+        <CardTitle className="text-h3">{labels.title}</CardTitle>
+        <CardDescription>{labels.description({ email })}</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -145,7 +188,7 @@ function ResetPasswordCard({
             )}
             <Field data-invalid={tooShort || undefined}>
               <FieldLabel htmlFor={`${uid}-new-password`}>
-                New password
+                {labels.newPassword}
               </FieldLabel>
               <Input
                 id={`${uid}-new-password`}
@@ -157,14 +200,14 @@ function ResetPasswordCard({
                 onChange={(event) => setPassword(event.target.value)}
               />
               {tooShort ? (
-                <FieldError>Use at least 6 characters.</FieldError>
+                <FieldError>{labels.tooShort}</FieldError>
               ) : (
-                <FieldDescription>At least 6 characters.</FieldDescription>
+                <FieldDescription>{labels.passwordHint}</FieldDescription>
               )}
             </Field>
             <Field data-invalid={mismatch || undefined}>
               <FieldLabel htmlFor={`${uid}-confirm-password`}>
-                Confirm password
+                {labels.confirmPassword}
               </FieldLabel>
               <Input
                 id={`${uid}-confirm-password`}
@@ -175,11 +218,11 @@ function ResetPasswordCard({
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}
               />
-              {mismatch && <FieldError>Passwords don&apos;t match.</FieldError>}
+              {mismatch && <FieldError>{labels.mismatch}</FieldError>}
             </Field>
             <Button type="submit" disabled={!valid || submitting}>
               {submitting && <Spinner data-icon="inline-start" />}
-              {submitting ? "Saving…" : "Reset password"}
+              {submitting ? labels.submitting : labels.submit}
             </Button>
           </FieldGroup>
         </form>

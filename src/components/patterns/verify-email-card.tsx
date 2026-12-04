@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -18,6 +19,56 @@ import {
 } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
 
+/** Every piece of text VerifyEmailCard shows; pass some or all to translate it. */
+export interface VerifyEmailCardLabels {
+  processingTitle: string
+  processingDescription: string
+  signInTitle: string
+  signInDescription: string
+  signIn: string
+  title: string
+  /** Before a link is sent: who it will go to */
+  sendDescription: (values: { email: string }) => React.ReactNode
+  /** After a link is sent: who it went to */
+  sentDescription: (values: { email: string }) => React.ReactNode
+  send: string
+  sending: string
+  check: string
+  checking: string
+  resend: string
+  resendAgain: string
+  resendIn: (values: { seconds: number }) => string
+  sentNote: string
+}
+
+const emphasizedEmail = (email: string) => (
+  <span className="font-medium text-foreground">{email}</span>
+)
+
+export const defaultVerifyEmailCardLabels: VerifyEmailCardLabels = {
+  processingTitle: "Verifying your email…",
+  processingDescription: "This only takes a moment.",
+  signInTitle: "Sign in again",
+  signInDescription:
+    "We couldn't find your session. Sign in to continue verifying your email.",
+  signIn: "Go to sign in",
+  title: "Verify your email",
+  sendDescription: ({ email }) => (
+    <>We&apos;ll send a verification link to {emphasizedEmail(email)}.</>
+  ),
+  sentDescription: ({ email }) => (
+    <>We sent a verification link to {emphasizedEmail(email)}.</>
+  ),
+  send: "Send verification email",
+  sending: "Sending…",
+  check: "I've verified my email",
+  checking: "Checking…",
+  resend: "Resend verification email",
+  resendAgain: "Resend again",
+  resendIn: ({ seconds }) => `Resend in ${seconds}s`,
+  sentNote: "Email sent. Check your spam folder if you don't see it.",
+}
+
 /**
  * "Verify your email" screen. Shows the address, a resend button with a
  * cooldown countdown, and an "I've verified" check. `linkProcessing` covers
@@ -35,6 +86,7 @@ function VerifyEmailCard({
   onResend,
   onCheck,
   onLogin,
+  labels: labelsProp,
   className,
 }: {
   email?: string
@@ -51,19 +103,24 @@ function VerifyEmailCard({
   onResend?: () => void
   onCheck?: () => void
   onLogin?: () => void
+  /** Overrides for the card's text, e.g. a translation */
+  labels?: Partial<VerifyEmailCardLabels>
   className?: string
 }) {
+  const labels = { ...defaultVerifyEmailCardLabels, ...labelsProp }
   if (linkProcessing) {
     return (
-      <Card className={className}>
+      <Card data-slot="verify-email-card" className={className}>
         <CardContent className="p-0">
           <Empty className="p-4" role="status">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <Spinner />
               </EmptyMedia>
-              <EmptyTitle>Verifying your email…</EmptyTitle>
-              <EmptyDescription>This only takes a moment.</EmptyDescription>
+              <EmptyTitle>{labels.processingTitle}</EmptyTitle>
+              <EmptyDescription>
+                {labels.processingDescription}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         </CardContent>
@@ -73,17 +130,14 @@ function VerifyEmailCard({
 
   if (!email) {
     return (
-      <Card className={className}>
+      <Card data-slot="verify-email-card" className={className}>
         <CardHeader className="items-center text-center">
-          <CardTitle className="text-h3">Sign in again</CardTitle>
-          <CardDescription>
-            We couldn&apos;t find your session. Sign in to continue verifying
-            your email.
-          </CardDescription>
+          <CardTitle className="text-h3">{labels.signInTitle}</CardTitle>
+          <CardDescription>{labels.signInDescription}</CardDescription>
         </CardHeader>
         <CardFooter>
           <Button className="w-full" onClick={onLogin}>
-            Go to sign in
+            {labels.signIn}
           </Button>
         </CardFooter>
       </Card>
@@ -94,13 +148,10 @@ function VerifyEmailCard({
 
   if (!linkSent) {
     return (
-      <Card className={className}>
+      <Card data-slot="verify-email-card" className={className}>
         <CardHeader className="items-center text-center">
           <CardTitle className="text-h3">Verify your email</CardTitle>
-          <CardDescription>
-            We&apos;ll send a verification link to{" "}
-            <span className="font-medium text-foreground">{email}</span>.
-          </CardDescription>
+          <CardDescription>{labels.sendDescription({ email })}</CardDescription>
         </CardHeader>
         <CardFooter>
           <Button
@@ -109,7 +160,7 @@ function VerifyEmailCard({
             onClick={onResend}
           >
             {sending && <Spinner data-icon="inline-start" />}
-            {sending ? "Sending…" : "Send verification email"}
+            {sending ? labels.sending : labels.send}
           </Button>
         </CardFooter>
       </Card>
@@ -117,18 +168,15 @@ function VerifyEmailCard({
   }
 
   return (
-    <Card className={className}>
+    <Card data-slot="verify-email-card" className={className}>
       <CardHeader className="items-center text-center">
         <CardTitle className="text-h3">Verify your email</CardTitle>
-        <CardDescription>
-          We sent a verification link to{" "}
-          <span className="font-medium text-foreground">{email}</span>.
-        </CardDescription>
+        <CardDescription>{labels.sentDescription({ email })}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
         <Button disabled={checking} onClick={onCheck}>
           {checking && <Spinner data-icon="inline-start" />}
-          {checking ? "Checking…" : "I've verified my email"}
+          {checking ? labels.checking : labels.check}
         </Button>
         <Button
           variant="outline"
@@ -137,17 +185,17 @@ function VerifyEmailCard({
         >
           {sending && <Spinner data-icon="inline-start" />}
           {sending
-            ? "Sending…"
+            ? labels.sending
             : cooling
-              ? `Resend in ${cooldownSeconds}s`
+              ? labels.resendIn({ seconds: cooldownSeconds })
               : sentOnce
-                ? "Resend again"
-                : "Resend verification email"}
+                ? labels.resendAgain
+                : labels.resend}
         </Button>
       </CardContent>
       {sentOnce && (
         <CardFooter className="justify-center text-sm text-muted-foreground">
-          Email sent. Check your spam folder if you don&apos;t see it.
+          {labels.sentNote}
         </CardFooter>
       )}
     </Card>

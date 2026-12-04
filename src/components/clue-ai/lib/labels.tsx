@@ -134,6 +134,9 @@ export interface ClueAiLabels {
     citedFiles: string
     /** Tag on the transcript line the summary quoted */
     citedInSummary: string
+    /** Name of an exhibit's image button, which opens it full size */
+    expandImage: (p: { alt: string }) => string
+    closeImage: string
   }
   finalCall: {
     title: string
@@ -404,6 +407,8 @@ export const defaultClueAiLabels: ClueAiLabels = {
     citedBy: ({ count }) => `Cited by sentence${count > 1 ? "s" : ""}`,
     citedFiles: "Cited files",
     citedInSummary: "Cited in summary",
+    expandImage: ({ alt }) => `Open full size: ${alt}`,
+    closeImage: "Close image",
   },
   finalCall: {
     title: "Make the final call",

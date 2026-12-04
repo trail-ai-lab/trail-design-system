@@ -22,10 +22,39 @@ import { Spinner } from "@/components/ui/spinner"
 import { GoogleButton } from "@/components/patterns/google-button"
 import { AppLink } from "@/components/patterns/link-provider"
 
+/** Every piece of text LoginForm shows; pass some or all to translate it. */
+export interface LoginFormLabels {
+  title: string
+  email: string
+  emailPlaceholder: string
+  password: string
+  forgotPassword: string
+  submit: string
+  submitting: string
+  separator: string
+  google: string
+  signupPrompt: string
+  signupCta: string
+}
+
+export const defaultLoginFormLabels: LoginFormLabels = {
+  title: "Welcome back",
+  email: "Email",
+  emailPlaceholder: "you@school.edu",
+  password: "Password",
+  forgotPassword: "Forgot password?",
+  submit: "Sign in",
+  submitting: "Signing in…",
+  separator: "or continue with",
+  google: "Continue with Google",
+  signupPrompt: "Don't have an account?",
+  signupCta: "Sign up",
+}
+
 /**
  * Email + password sign-in with a Google option. Presentational: the app
  * owns authentication and passes back `loading`, `googleLoading` and
- * `error`. Hide Google by omitting `onGoogle`.
+ * `error`. Hide Google by omitting `onGoogle`. Translate with `labels`.
  */
 function LoginForm({
   onSubmit,
@@ -36,6 +65,7 @@ function LoginForm({
   forgotPasswordHref,
   signupHref,
   description = "Sign in to continue",
+  labels: labelsProp,
   className,
 }: {
   onSubmit: (values: { email: string; password: string }) => void
@@ -47,17 +77,20 @@ function LoginForm({
   signupHref?: string
   /** Line under the title, e.g. "Sign in to access SLAI and other TRAIL Lab tools" */
   description?: React.ReactNode
+  /** Overrides for the form's text, e.g. a translation */
+  labels?: Partial<LoginFormLabels>
   className?: string
 }) {
+  const labels = { ...defaultLoginFormLabels, ...labelsProp }
   const uid = React.useId()
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
   const busy = loading || googleLoading
 
   return (
-    <Card className={className}>
+    <Card data-slot="login-form" className={className}>
       <CardHeader className="text-center">
-        <CardTitle className="text-h3">Welcome back</CardTitle>
+        <CardTitle className="text-h3">{labels.title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -74,12 +107,12 @@ function LoginForm({
               </Alert>
             )}
             <Field>
-              <FieldLabel htmlFor={`${uid}-email`}>Email</FieldLabel>
+              <FieldLabel htmlFor={`${uid}-email`}>{labels.email}</FieldLabel>
               <Input
                 id={`${uid}-email`}
                 type="email"
                 autoComplete="email"
-                placeholder="you@school.edu"
+                placeholder={labels.emailPlaceholder}
                 required
                 disabled={busy}
                 value={email}
@@ -88,13 +121,15 @@ function LoginForm({
             </Field>
             <Field>
               <div className="flex items-center">
-                <FieldLabel htmlFor={`${uid}-password`}>Password</FieldLabel>
+                <FieldLabel htmlFor={`${uid}-password`}>
+                  {labels.password}
+                </FieldLabel>
                 {forgotPasswordHref && (
                   <AppLink
                     href={forgotPasswordHref}
                     className="ml-auto text-sm text-muted-foreground underline-offset-4 hover:underline"
                   >
-                    Forgot password?
+                    {labels.forgotPassword}
                   </AppLink>
                 )}
               </div>
@@ -110,30 +145,32 @@ function LoginForm({
             </Field>
             <Button type="submit" disabled={busy}>
               {loading && <Spinner data-icon="inline-start" />}
-              {loading ? "Signing in…" : "Sign in"}
+              {loading ? labels.submitting : labels.submit}
             </Button>
             {onGoogle && (
               <>
                 {/* The label masks the line with a background; on a card that must be
                     the card color, or it shows as a box in dark mode. */}
                 <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
-                  or continue with
+                  {labels.separator}
                 </FieldSeparator>
                 <GoogleButton
                   loading={googleLoading}
                   disabled={loading}
                   onClick={onGoogle}
-                />
+                >
+                  {labels.google}
+                </GoogleButton>
               </>
             )}
             {signupHref && (
               <p className="text-center text-sm text-muted-foreground">
-                Don&apos;t have an account?{" "}
+                {labels.signupPrompt}{" "}
                 <AppLink
                   href={signupHref}
                   className="text-foreground underline underline-offset-4"
                 >
-                  Sign up
+                  {labels.signupCta}
                 </AppLink>
               </p>
             )}

@@ -363,7 +363,10 @@ function PartnerChatPanel({
                     <SelectTrigger size="sm" aria-label={t.topicLabel}>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    {/* Opens above the trigger and scrolls within the space
+                        there: the picker sits at the bottom of the panel, where
+                        an item-aligned list runs off the screen. */}
+                    <SelectContent position="popper" side="top" align="start">
                       <SelectGroup>
                         <SelectItem value="general">
                           {t.topic.general}

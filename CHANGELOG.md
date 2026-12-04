@@ -5,6 +5,33 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+## 3.13.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.13.0`.
+
+### Minor Changes
+
+- **Auth patterns translate:** `LoginForm`, `SignupForm`, `ForgotPasswordForm`,
+  `ResetPasswordCard` and `VerifyEmailCard` take `labels` (a partial of `LoginFormLabels`,
+  `SignupFormLabels`, `ForgotPasswordFormLabels`, `ResetPasswordCardLabels`,
+  `VerifyEmailCardLabels`) to replace every piece of their text; values that need data are functions
+  of one object (`sentDescription({ email })`, `resendIn({ seconds })`). Defaults are exported as
+  `default…Labels`. `AuthAside` takes `moreToolsLabel`. Each root now has its `data-slot`. Stories:
+  **Patterns/Auth/… › Translated**.
+- **`EvidenceFigure` opens full size:** pressing an exhibit's image opens it in a dialog so small print
+  in a scan can be read. New labels `evidence.expandImage({ alt })` and `evidence.closeImage`.
+
+### Patch Changes
+
+- **`AppShell` no longer lets the page scroll past the content on large screens.** Screen-reader
+  text and the hidden inputs behind radios and selects are absolutely positioned; with no
+  positioned ancestor they hung below the shell, so the document scrolled into empty space under
+  the content and pulled overlays out of place. The shell's root and content region are now
+  `relative`.
+- **`PartnerChatPanel` topic picker opens above its trigger** (`position="popper"`), scrolling within
+  the space there, so every sentence can be reached; the item-aligned list ran off the bottom of the
+  screen.
+
 ## 3.12.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.12.0`.

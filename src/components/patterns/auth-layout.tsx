@@ -21,6 +21,7 @@ function AuthAside({
   homeHref,
   labName = "TRAIL Lab",
   tools = [],
+  moreToolsLabel,
   className,
 }: {
   /** Short tool name, e.g. "SLAI" */
@@ -32,6 +33,8 @@ function AuthAside({
   labName?: string
   /** Other lab tools to link to */
   tools?: AuthTool[]
+  /** Heading over the tool links; defaults to "More tools from {labName}" */
+  moreToolsLabel?: React.ReactNode
   className?: string
 }) {
   return (
@@ -58,7 +61,7 @@ function AuthAside({
       {tools.length > 0 && (
         <div className="flex flex-col items-center gap-4 pt-10">
           <h3 className="text-body-sm font-semibold">
-            More tools from {labName}
+            {moreToolsLabel ?? `More tools from ${labName}`}
           </h3>
           <div className="flex flex-wrap justify-center gap-2">
             {tools.map((tool) => (

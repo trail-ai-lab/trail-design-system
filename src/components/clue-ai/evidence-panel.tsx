@@ -20,6 +20,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
 import { SectionLabel } from "@/components/patterns/section-label"
 import { useClueAiLabels } from "./lib/labels"
@@ -210,7 +218,10 @@ function EvidenceTranscript({
   )
 }
 
-/** A photo or scanned exhibit with its caption. */
+/**
+ * A photo or scanned exhibit with its caption. Pressing it opens the image
+ * full size in a dialog, so small print in a scan can be read.
+ */
 function EvidenceFigure({
   src,
   alt,
@@ -222,16 +233,51 @@ function EvidenceFigure({
   caption?: React.ReactNode
   className?: string
 }) {
+  const labels = useClueAiLabels()
   return (
     <figure
       data-slot="evidence-figure"
       className={cn("flex flex-col gap-2", className)}
     >
-      <img
-        src={src}
-        alt={alt}
-        className="w-full rounded-xl border border-border bg-muted object-cover"
-      />
+      <Dialog>
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            aria-label={labels.evidence.expandImage({ alt })}
+            className="cursor-zoom-in rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <img
+              src={src}
+              alt={alt}
+              className="w-full rounded-xl border border-border bg-muted object-cover"
+            />
+          </button>
+        </DialogTrigger>
+        <DialogContent
+          showCloseButton={false}
+          className="max-h-svh overflow-y-auto p-2 sm:max-w-4xl"
+        >
+          <DialogTitle className="sr-only">{alt}</DialogTitle>
+          {caption && (
+            <DialogDescription className="sr-only">{caption}</DialogDescription>
+          )}
+          <img
+            src={src}
+            alt={alt}
+            className="h-auto w-full rounded-2xl object-contain"
+          />
+          <DialogClose asChild>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              className="absolute top-4 right-4 rounded-full shadow-raised"
+              aria-label={labels.evidence.closeImage}
+            >
+              <XIcon />
+            </Button>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
       {caption && (
         <figcaption className="text-caption text-muted-foreground">
           {caption}

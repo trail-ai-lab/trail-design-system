@@ -8,14 +8,32 @@ export {
 } from "./file-upload-item"
 export { GoogleButton } from "./google-button"
 export { AuthLayout, AuthAside, type AuthTool } from "./auth-layout"
-export { LoginForm } from "./login-form"
-export { SignupForm } from "./signup-form"
-export { ForgotPasswordForm } from "./forgot-password-form"
+export {
+  LoginForm,
+  defaultLoginFormLabels,
+  type LoginFormLabels,
+} from "./login-form"
+export {
+  SignupForm,
+  defaultSignupFormLabels,
+  type SignupFormLabels,
+} from "./signup-form"
+export {
+  ForgotPasswordForm,
+  defaultForgotPasswordFormLabels,
+  type ForgotPasswordFormLabels,
+} from "./forgot-password-form"
 export {
   ResetPasswordCard,
+  defaultResetPasswordCardLabels,
+  type ResetPasswordCardLabels,
   type ResetPasswordStatus,
 } from "./reset-password-card"
-export { VerifyEmailCard } from "./verify-email-card"
+export {
+  VerifyEmailCard,
+  defaultVerifyEmailCardLabels,
+  type VerifyEmailCardLabels,
+} from "./verify-email-card"
 export { AccessGate, type AccessGateStatus } from "./access-gate"
 export { ErrorPage } from "./error-page"
 export { SectionLabel } from "./section-label"
