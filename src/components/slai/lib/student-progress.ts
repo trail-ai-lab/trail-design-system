@@ -19,7 +19,8 @@ export interface StudentSessionData {
   absent?: boolean
   /** Null for native English speakers; leave out when not assessed */
   widaScore?: number | null
-  /** Overrides the verdict computed from `widaScore` */
+  /** @deprecated WIDA is a level, not a verdict. Set, it still shows as a
+   * verdict-colored badge. */
   widaVerdictOverride?: Verdict
   /** Short annotation on the WIDA badge, e.g. "in Spanish" */
   widaNote?: string

@@ -10,7 +10,10 @@ const sidebar = (
   <PageSidebar
     activeNav="live"
     liveSessionActive
-    activeSession={{ className: "Physics", session: "Period 3 — Aug 21" }}
+    activeSession={{
+      className: "Grade 4 Science",
+      session: "Period 3 — Aug 21",
+    }}
   />
 )
 
@@ -73,7 +76,7 @@ export const WithToolbar: Story = {
       sidebar={sidebar}
       title={
         <PageBreadcrumb
-          items={[{ label: "Physics" }, { label: "Period 3 — Aug 21" }]}
+          items={[{ label: "Grade 4 Science" }, { label: "Period 3 — Aug 21" }]}
         />
       }
       toolbar={

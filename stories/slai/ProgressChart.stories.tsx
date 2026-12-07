@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { ProgressChart } from "@/components/slai/progress-chart"
-import { LIAM, MEI, SESSION_LABELS } from "./_student-fixtures"
+import { LIAM, ROSA, SESSION_LABELS } from "./_student-fixtures"
 
 const meta: Meta<typeof ProgressChart> = {
   title: "SLAI/ProgressChart",
@@ -9,11 +9,11 @@ const meta: Meta<typeof ProgressChart> = {
   tags: ["autodocs"],
   parameters: { layout: "padded" },
   args: {
-    sessions: MEI.sessions,
+    sessions: ROSA.sessions,
     sessionLabels: SESSION_LABELS,
     standardLabel: "CCSS",
     metric: "wida",
-    studentName: "Mei",
+    studentName: "Rosa",
   },
   decorators: [
     (Story) => (
@@ -27,7 +27,7 @@ const meta: Meta<typeof ProgressChart> = {
 export default meta
 type Story = StoryObj<typeof ProgressChart>
 
-/** Mei missed session 4, so the line has a gap joined by a dashed connector. */
+/** Rosa missed session 4, so the line has a gap joined by a dashed connector. */
 export const Wida: Story = {}
 
 export const StandardsGoal: Story = { args: { metric: "standard" } }

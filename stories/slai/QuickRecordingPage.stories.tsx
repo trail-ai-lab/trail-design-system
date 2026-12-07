@@ -1,24 +1,8 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import {
-  DownloadIcon,
-  FolderInputIcon,
-  FolderPlusIcon,
-  LanguagesIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  ShapesIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { LanguagesIcon, ShapesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   ActivityPickerSheet,
   type SessionActivity,
@@ -35,10 +19,8 @@ import {
   type SaveRecordingPhase,
 } from "@/components/slai/save-recording-dialog"
 import { useSimulatedAudioStream } from "./_simulated-audio"
-import { PageSidebar } from "./_page-fixtures"
+import { CLASS_LANGUAGES, PageSidebar } from "./_page-fixtures"
 import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
-import { DeleteConfirmDialog } from "@/components/slai/delete-confirm-dialog"
-import { RenameDialog } from "@/components/slai/rename-dialog"
 
 const ACTIVITIES: SessionActivity[] = [
   {
@@ -58,19 +40,12 @@ const ACTIVITIES: SessionActivity[] = [
 ]
 
 /**
- * A quick recording captured outside any session, so there are no groups and
- * no per-student participation.
+ * Quick record: captured outside any session, so there are no groups and no
+ * per-student participation. Once saved, it's listed under "Recordings".
  */
-const RECORDING = {
-  name: "Inclined Plane Lab",
-}
-
-const SLAI_SIDEBAR = <PageSidebar activeSource={RECORDING.name} />
-
 function QuickRecordingPage() {
   const [sheet, setSheet] = React.useState<"language" | "activity" | null>(null)
   const [activity, setActivity] = React.useState("none")
-  const [dialog, setDialog] = React.useState<"rename" | "delete" | null>(null)
   // The recorder: a simulated mic for the waveform, a clock, and the save
   // dialog once Stop is tapped.
   const stream = useSimulatedAudioStream()
@@ -86,12 +61,8 @@ function QuickRecordingPage() {
 
   return (
     <AppShell
-      sidebar={SLAI_SIDEBAR}
-      title={
-        <PageBreadcrumb
-          items={[{ label: "Recordings" }, { label: RECORDING.name }]}
-        />
-      }
+      sidebar={<PageSidebar activeNav="record" />}
+      title={<PageBreadcrumb items={[{ label: "Quick record" }]} />}
       toolbar={
         <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" onClick={() => setSheet("activity")}>
@@ -102,41 +73,6 @@ function QuickRecordingPage() {
             <LanguagesIcon data-icon="inline-start" />
             Language
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="More actions">
-                <MoreHorizontalIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {/* Future: organize a standalone recording into a session. */}
-              <DropdownMenuItem>
-                <FolderInputIcon />
-                Move to session
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <FolderPlusIcon />
-                Create new session
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>
-                <DownloadIcon />
-                Export
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setDialog("rename")}>
-                <PencilIcon />
-                Rename recording
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setDialog("delete")}
-              >
-                <Trash2Icon />
-                Delete recording
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       }
     >
@@ -181,6 +117,7 @@ function QuickRecordingPage() {
         }}
       />
       <LanguageSettingsSheet
+        defaultValue={CLASS_LANGUAGES}
         open={sheet === "language"}
         onOpenChange={(open) => setSheet(open ? "language" : null)}
       />
@@ -190,20 +127,6 @@ function QuickRecordingPage() {
         activities={ACTIVITIES}
         value={activity}
         onValueChange={setActivity}
-      />
-      <RenameDialog
-        open={dialog === "rename"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        title="Rename recording"
-        currentName={RECORDING.name}
-        onSubmit={() => setDialog(null)}
-      />
-      <DeleteConfirmDialog
-        open={dialog === "delete"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        itemKind="recording"
-        itemName={RECORDING.name}
-        onConfirm={() => setDialog(null)}
       />
     </AppShell>
   )

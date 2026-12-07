@@ -2,19 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, screen } from "storybook/test"
 
 import { NewSessionForm } from "@/components/slai/new-session-form"
-import { PHYSICS_MATERIALS } from "./_material-fixtures"
+import { CLASS_MATERIALS } from "./_material-fixtures"
 import { STANDARDS } from "./_standard-fixtures"
 import { NewSessionWithMaterials } from "./_new-session-with-materials"
 
 const CLASSES = [
-  "Bio 1",
-  "Biology",
-  "Gravity",
-  "Mathematics",
-  "Physics",
-  "Pune",
-  "Science",
-  "Science 23",
+  "Grade 4 Math",
+  "Grade 4 Reading",
+  "Grade 4 Science",
+  "Grade 4 Social Studies",
 ]
 
 // a11y: scrollable-region-focusable disabled. Upstream: Radix ScrollArea's viewport isn't keyboard-focusable.
@@ -42,11 +38,11 @@ type Story = StoryObj<typeof NewSessionForm>
 export const Default: Story = {}
 
 export const WithClassPreselected: Story = {
-  args: { defaultClass: "Physics" },
+  args: { defaultClass: "Grade 4 Science" },
 }
 
 export const Starting: Story = {
-  args: { defaultClass: "Physics", loading: true },
+  args: { defaultClass: "Grade 4 Science", loading: true },
 }
 
 export const AllowNewClass: Story = {
@@ -62,7 +58,10 @@ export const NewClassNameTaken: Story = {
     await userEvent.click(
       await screen.findByRole("option", { name: "+ New class" })
     )
-    await userEvent.type(canvas.getByLabelText("New class name"), "physics")
+    await userEvent.type(
+      canvas.getByLabelText("New class name"),
+      "grade 4 science"
+    )
     await expect(
       canvas.getByText("This class already exists. Pick it from the list.")
     ).toBeVisible()
@@ -75,12 +74,12 @@ export const NewClassNameTaken: Story = {
 /**
  * With `materials`, picking a class reveals an optional "Course materials"
  * section: which of the class's materials this session looks at first.
- * Biology has none yet — the picker offers only "Upload new…".
+ * Grade 4 Math has none yet — the picker offers only "Upload new…".
  */
 export const WithCourseMaterials: Story = {
   args: {
-    defaultClass: "Physics",
-    materials: { Physics: PHYSICS_MATERIALS, Biology: [] },
+    defaultClass: "Grade 4 Science",
+    materials: { "Grade 4 Science": CLASS_MATERIALS, "Grade 4 Math": [] },
     onUploadMaterials: () => {},
   },
 }
@@ -91,7 +90,7 @@ export const WithCourseMaterials: Story = {
  */
 export const CourseMaterialsBeforeClass: Story = {
   args: {
-    materials: { Physics: PHYSICS_MATERIALS, Biology: [] },
+    materials: { "Grade 4 Science": CLASS_MATERIALS, "Grade 4 Math": [] },
     onUploadMaterials: () => {},
   },
 }
@@ -99,14 +98,14 @@ export const CourseMaterialsBeforeClass: Story = {
 /**
  * Upload while creating the session: the Upload button (or "Upload new…" in
  * the picker) opens `UploadMaterialsSheet` for the picked class. New files
- * join the class library and are pre-selected for this session. Try Biology,
+ * join the class library and are pre-selected for this session. Try Grade 4 Math,
  * which has no materials yet.
  */
 export const UploadWhileCreating: Story = {
   render: (args) => (
     <NewSessionWithMaterials
       classes={args.classes}
-      defaultClass="Physics"
+      defaultClass="Grade 4 Science"
       className={args.className}
     />
   ),
@@ -116,9 +115,9 @@ export const UploadWhileCreating: Story = {
  * (optional). */
 export const WithObjective: Story = {
   args: {
-    defaultClass: "Mathematics",
+    defaultClass: "Grade 4 Math",
     defaultObjective:
-      "Students explain why two ratios are equivalent using a table or a double number line.",
+      "Students explain why two fractions are equal using a drawing or a number line.",
   },
 }
 
@@ -126,43 +125,83 @@ export const WithObjective: Story = {
  * (optional) under the objective. */
 export const WithStandards: Story = {
   args: {
-    defaultClass: "Mathematics",
+    defaultClass: "Grade 4 Math",
     standards: STANDARDS,
-    defaultStandardGrade: 7,
+    defaultStandardGrade: 4,
   },
 }
 
 export const StandardsChosen: Story = {
   args: {
-    defaultClass: "Mathematics",
+    defaultClass: "Grade 4 Math",
     standards: STANDARDS,
     defaultObjective:
-      "Students decide whether a recipe table is proportional and explain the constant.",
-    defaultStandardCodes: ["7.RP.2a", "7.RP.1"],
+      "Students compare two fractions and explain which is greater.",
+    defaultStandardCodes: ["4.NF.2", "4.NF.1"],
   },
   play: async ({ canvas, args, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Start session" }))
     await expect(args.onStartSession).toHaveBeenCalledWith(
       expect.objectContaining({
         objective:
-          "Students decide whether a recipe table is proportional and explain the constant.",
-        standardCodes: ["7.RP.2a", "7.RP.1"],
-        standardCode: "7.RP.2a",
+          "Students compare two fractions and explain which is greater.",
+        standardCodes: ["4.NF.2", "4.NF.1"],
+        standardCode: "4.NF.2",
       })
     )
   },
+}
+
+/** With `singleStandard`, a session works on one standard at most. */
+export const SingleStandard: Story = {
+  args: {
+    defaultClass: "Grade 4 Math",
+    standards: STANDARDS,
+    singleStandard: true,
+    defaultStandardCodes: ["4.NF.2"],
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(
+      canvas.getByRole("combobox", { name: /CCSS standard/ })
+    ).toHaveTextContent("4.NF.2")
+    await userEvent.click(canvas.getByRole("button", { name: "Start session" }))
+    await expect(args.onStartSession).toHaveBeenCalledWith(
+      expect.objectContaining({ standardCodes: ["4.NF.2"] })
+    )
+  },
+}
+
+/** With `widaChecks`, "Session goals" says WIDA speaking levels are included:
+ * they're automatic for English learners, so there's nothing to pick. */
+export const WithWida: Story = {
+  args: {
+    defaultClass: "Grade 4 Math",
+    standards: STANDARDS,
+    defaultStandardCodes: ["4.NF.2"],
+    widaChecks: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("WIDA speaking levels")).toBeVisible()
+    await expect(canvas.getByText("Automatic")).toBeVisible()
+  },
+}
+
+/** At a page's full width: the session on the left, languages on the right. */
+export const FullWidth: Story = {
+  parameters: { layout: "padded" },
+  args: { ...WithWida.args, className: "w-full" },
 }
 
 /** The 3.10 single-standard props (deprecated) still work, as one chosen
  * standard. */
 export const LegacySingleStandard: Story = {
   args: {
-    defaultClass: "Mathematics",
+    defaultClass: "Grade 4 Math",
     standards: STANDARDS,
-    defaultStandardCode: "7.RP.2a",
+    defaultStandardCode: "4.NF.2",
   },
 }
 
 export const StandardsLoading: Story = {
-  args: { defaultClass: "Mathematics", standards: [], standardsLoading: true },
+  args: { defaultClass: "Grade 4 Math", standards: [], standardsLoading: true },
 }

@@ -147,7 +147,7 @@ function SessionDestinationFields({
           {classKey === NEW && (
             <Input
               aria-label="New class name"
-              placeholder="e.g., Grade 8 Science"
+              placeholder="e.g., Grade 4 Math"
               value={newClassName}
               disabled={disabled}
               onChange={(event) => setNewClassName(event.target.value)}

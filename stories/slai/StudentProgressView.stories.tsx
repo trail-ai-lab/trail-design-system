@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { StudentProgressView } from "@/components/slai/student-progress-view"
-import { LIAM, MEI, MEI_EARLY, SESSION_LABELS } from "./_student-fixtures"
+import { LIAM, ROSA, ROSA_EARLY, SESSION_LABELS } from "./_student-fixtures"
 
 const meta: Meta<typeof StudentProgressView> = {
   title: "SLAI/StudentProgressView",
@@ -26,18 +26,18 @@ type Story = StoryObj<typeof StudentProgressView>
 
 export const MultilingualLearner: Story = {
   args: {
-    student: MEI,
+    student: ROSA,
     insight:
-      "Mei's WIDA score has climbed from 2.4 to 3.4 across four sessions, with participation holding steady.",
+      "Rosa's WIDA score has climbed from 3.1 to 4.2 across four sessions, with participation holding steady.",
   },
 }
 
 export const Warning: Story = {
   args: {
-    student: MEI,
+    student: ROSA,
     insightVariant: "warning",
     insight:
-      "Mei's participation has dropped in the last 2 sessions. A proactive check-in is recommended.",
+      "Rosa's participation has dropped in the last 2 sessions. A proactive check-in is recommended.",
   },
 }
 
@@ -52,7 +52,7 @@ export const NativeEnglish: Story = { args: { student: LIAM } }
  */
 export const Early: Story = {
   args: {
-    student: MEI_EARLY,
+    student: ROSA_EARLY,
     sessionLabels: undefined,
     standardLabel: undefined,
   },
@@ -61,7 +61,7 @@ export const Early: Story = {
 /** A student on the roster who hasn't been in a session yet. */
 export const NoSessions: Story = {
   args: {
-    student: { ...MEI_EARLY, sessions: [] },
+    student: { ...ROSA_EARLY, sessions: [] },
     sessionLabels: undefined,
     standardLabel: undefined,
   },

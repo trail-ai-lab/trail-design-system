@@ -1,30 +1,53 @@
+import type { LanguageSettingsValue } from "@/components/slai/language-settings-form"
 import {
   SlaiSidebar,
   type SlaiNavId,
   type SidebarClass,
-  type SidebarStudent,
 } from "@/components/slai/slai-sidebar"
+
+/** The class every page story opens: a grade 4 English-Spanish classroom. */
+export const CLASS_NAME = "Grade 4 Science"
+
+/** The sample class's language settings: Spanish and English, in English. */
+export const CLASS_LANGUAGES: LanguageSettingsValue = {
+  transcription: true,
+  mode: "specific",
+  language1: "Spanish",
+  language2: "English (US)",
+  translation: true,
+  translateTo: "English (US)",
+  profanityFilter: false,
+}
 
 /** Shared sample data so every page story shows the same sidebar. */
 export const CLASSES: SidebarClass[] = [
-  { name: "Biology", sessions: [{ name: "Period 1" }, { name: "Period 6" }] },
   {
-    name: "Physics",
+    name: "Grade 4 Math",
+    sessions: [{ name: "Period 1" }, { name: "Period 6" }],
+  },
+  {
+    name: CLASS_NAME,
     sessions: [{ name: "Period 1" }, { name: "Period 3 — Aug 21" }],
   },
-  { name: "Science", sessions: [] },
+  { name: "Grade 4 Social Studies", sessions: [] },
 ]
 
 /** Ready course materials per class, shown on each folder's "Course materials" row. */
-const MATERIAL_COUNTS: Record<string, number> = { Biology: 2, Physics: 3 }
+const MATERIAL_COUNTS: Record<string, number> = {
+  "Grade 4 Math": 2,
+  [CLASS_NAME]: 3,
+}
 
 /** Roster size per class, shown on each folder's "Students" row. */
-const ROSTER_COUNTS: Record<string, number> = { Biology: 18, Physics: 6 }
+const ROSTER_COUNTS: Record<string, number> = {
+  "Grade 4 Math": 18,
+  [CLASS_NAME]: 6,
+}
 
 export const SOURCES = [
   "Inclined Plane Lab",
-  "Photosynthesis Discussion",
-  "Newton's Laws Review",
+  "Plant Parts Discussion",
+  "Fractions Review",
 ]
 
 export const SIDEBAR_USER = {
@@ -32,12 +55,6 @@ export const SIDEBAR_USER = {
   email: "amaravi@wisc.edu",
   initials: "AM",
 }
-
-export const STUDENTS: SidebarStudent[] = [
-  { id: "mei", name: "Mei", language: "Mandarin" },
-  { id: "liam", name: "Liam", language: "English" },
-  { id: "rosa", name: "Rosa", language: "Spanish" },
-]
 
 /**
  * The one sidebar every SLAI page story renders. Pass what's active; never
@@ -49,21 +66,16 @@ export function PageSidebar({
   activeMaterials,
   activeRoster,
   activeSource,
-  activeStudent,
-  showStudents = false,
   liveSessionActive = false,
 }: {
   activeNav?: SlaiNavId
-  /** Highlights a session in the tree, e.g. { className: "Physics", session: "Period 3 — Aug 21" } */
+  /** Highlights a session in the tree, e.g. { className: "Grade 4 Science", session: "Period 3 — Aug 21" } */
   activeSession?: { className: string; session: string }
-  /** Highlights a class's "Course materials" row, e.g. "Physics" */
+  /** Highlights a class's "Course materials" row, e.g. "Grade 4 Science" */
   activeMaterials?: string
-  /** Highlights a class's "Students" (roster) row, e.g. "Physics" */
+  /** Highlights a class's "Students" (roster) row, e.g. "Grade 4 Science" */
   activeRoster?: string
   activeSource?: string
-  activeStudent?: string
-  /** Show the Students group (student progress pages) */
-  showStudents?: boolean
   /** A session is running now; marks the Live nav item */
   liveSessionActive?: boolean
 }) {
@@ -92,10 +104,11 @@ export function PageSidebar({
       activeNav={activeNav}
       liveSessionActive={liveSessionActive}
       activeSource={activeSource}
-      students={showStudents ? STUDENTS : undefined}
-      activeStudent={activeStudent}
       defaultOpenClass={
-        activeSession?.className ?? activeMaterials ?? activeRoster ?? "Physics"
+        activeSession?.className ??
+        activeMaterials ??
+        activeRoster ??
+        CLASS_NAME
       }
       onDownload={() => {}}
       onLogout={() => {}}

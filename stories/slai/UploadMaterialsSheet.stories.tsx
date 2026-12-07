@@ -10,7 +10,7 @@ const meta: Meta<typeof UploadMaterialsSheet> = {
   title: "SLAI/UploadMaterialsSheet",
   component: UploadMaterialsSheet,
   tags: ["autodocs"],
-  args: { klass: "Physics" },
+  args: { klass: "Grade 4 Science" },
 }
 
 export default meta
@@ -96,7 +96,7 @@ export const WithUploads: Story = {
       },
       {
         id: "3",
-        name: "Physics syllabus 2026.pdf",
+        name: "Grade 4 science syllabus 2026.pdf",
         size: 412_000,
         status: "ready",
       },

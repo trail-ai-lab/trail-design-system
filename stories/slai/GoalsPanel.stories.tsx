@@ -83,7 +83,7 @@ export const SeveralStandards: Story = {
     await expect(canvas.getByText("Session standards")).toBeVisible()
     await expect(canvas.getByText(OBJECTIVE)).toBeVisible()
     await expect(
-      canvas.getByRole("columnheader", { name: "CCSS 7.RP.2a" })
+      canvas.getByRole("columnheader", { name: "CCSS 4.MD.6" })
     ).toBeVisible()
     const goalCard = within(
       canvasElement.querySelector<HTMLElement>(
@@ -92,8 +92,8 @@ export const SeveralStandards: Story = {
     )
     for (const goal of [
       "Session objective",
-      "CCSS 7.RP.1",
-      "CCSS 7.RP.2a",
+      "CCSS 4.OA.2",
+      "CCSS 4.MD.6",
       "WIDA speaking",
       "Cultural connections",
     ]) {
@@ -116,7 +116,7 @@ export const SeveralStandardsNotChecked: Story = {
 export const WithGroupCallout: Story = {
   args: {
     callout:
-      "The group agreed on the ratio after Liam checked the third row out loud.",
+      'Most of the group agreed on "two times as long" after Liam compared both runs out loud.',
   },
 }
 
@@ -185,7 +185,7 @@ export const MissingVoiceSamples: Story = {
     provisional: true,
     checkedAt: "10:42 AM",
     onCheck: () => {},
-    missingSamples: ["Noah", "Priya"],
+    missingSamples: ["Noah", "Sofía"],
   },
 }
 

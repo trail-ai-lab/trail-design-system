@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { Field, FieldLabel } from "@/components/ui/field"
 import { SessionMaterialsPicker } from "@/components/slai/session-materials-picker"
-import { PHYSICS_MATERIALS } from "./_material-fixtures"
+import { CLASS_MATERIALS } from "./_material-fixtures"
 
 // a11y: scrollable-region-focusable disabled. Upstream: cmdk's list isn't keyboard-focusable.
 const A11Y = {
@@ -17,7 +17,7 @@ const meta: Meta<typeof SessionMaterialsPicker> = {
   tags: ["autodocs"],
   parameters: { a11y: A11Y },
   args: {
-    materials: PHYSICS_MATERIALS,
+    materials: CLASS_MATERIALS,
     onUploadNew: () => {},
     "aria-label": "Materials for this session",
   },
@@ -42,7 +42,7 @@ export const WithSelection: Story = {
 
 /** A picked material is still processing: the helper says Q&A will use it once ready. */
 export const StillProcessing: Story = {
-  args: { defaultValue: ["unit-3-slides", "newton-reading"] },
+  args: { defaultValue: ["unit-3-slides", "speed-reading"] },
 }
 
 /** A new class: nothing to pick yet, only "Upload new…". */

@@ -9,7 +9,7 @@ const meta: Meta<typeof StudentRecordingScreen> = {
   tags: ["autodocs"],
   args: {
     groupName: "Team Alpha",
-    sessionName: "Physics · Period 3 — Aug 21",
+    sessionName: "Grade 4 Science · Period 3 — Aug 21",
     joinedAt: "10:32 AM",
     students: ["Student 1", "Student 2"],
     onDiscard: () => {},

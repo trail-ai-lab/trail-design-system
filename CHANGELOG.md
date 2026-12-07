@@ -5,6 +5,36 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+## 3.14.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.14.0`.
+
+### Minor Changes
+
+- **`NewSessionForm` can show WIDA:** `widaChecks` adds a "WIDA speaking levels" line under the session
+  goals, saying English learners get a level automatically. Pass the app's own `widaChecks` flag.
+  Story: **SLAI/NewSessionForm › With Wida**.
+- **`NewSessionForm` fills a wide page:** given the width, it lays out in two columns (the session on
+  the left, languages on the right); narrow cards are unchanged. Drop the page's `max-w-lg` to use it.
+  Story: **SLAI/NewSessionForm › Full Width**.
+- **`AddSourceForm` fills a wide page** the same way: with `multiple`, the files on the left, languages
+  and destination on the right. Story: **SLAI/AddSourceForm › Full Width**.
+- **`NewSessionForm` can pick one standard:** `singleStandard` shows `StandardPicker` and one-standard
+  copy, for apps whose sessions work on one standard. Story: **SLAI/NewSessionForm › Single Standard**.
+
+### Deprecated
+
+- **`StudentSessionData.widaVerdictOverride`:** WIDA is a level, not a verdict. Leave it out to show the
+  level neutrally.
+
+### Patch Changes
+
+- **`SessionEvidenceCard` shows WIDA neutrally** ("WIDA · 3.4 Developing"), like the Goals cards,
+  instead of as Met / Partial / Not yet.
+- **Grade 4 examples:** the class and objective placeholders in `NewSessionForm` and
+  `SessionDestinationFields` use grade 4 examples. The SLAI page stories now show a grade 4
+  English-Spanish class, and the sample standards cover grades 4 to 8.
+
 ## 3.13.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.13.0`.

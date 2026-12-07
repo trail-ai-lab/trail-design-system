@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { NamesToLinkCard } from "@/components/slai/names-to-link-card"
-import { PHYSICS_ROSTER, UNLINKED_NAMES } from "./_roster-fixtures"
+import { CLASS_ROSTER, UNLINKED_NAMES } from "./_roster-fixtures"
 
 const meta: Meta<typeof NamesToLinkCard> = {
   title: "SLAI/NamesToLinkCard",
@@ -10,7 +10,7 @@ const meta: Meta<typeof NamesToLinkCard> = {
   parameters: { layout: "padded" },
   args: {
     names: UNLINKED_NAMES,
-    students: PHYSICS_ROSTER.map(({ id, name }) => ({ id, name })),
+    students: CLASS_ROSTER.map(({ id, name }) => ({ id, name })),
     onLink: () => {},
     onCreate: () => {},
   },

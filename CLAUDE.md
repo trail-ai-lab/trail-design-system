@@ -23,7 +23,7 @@
 - Object model, used in every label, prop and type: **Class** (Physics) → **Session** (one class meeting, e.g. "Period 3 — Aug 21") → **Group** → **Recording**. **Sources** are recordings outside a session (quick recordings, uploaded audio); in copy they are "Recordings" ("Add recording" nav, "Recordings" sidebar group) — `source` stays only in code identifiers. PDF upload is off in the UI; `SidebarSource.type: "pdf"` remains for legacy rows.
 - SLAI has two modes with different priorities:
   - **Live** (nav item "Live session", page stories `SLAI/Pages/Live`) — used during class: watching groups, live transcript, quick summary/Q&A. Glanceable and low-friction. The nav item shows a "Running" marker while a session runs.
-  - **Session review** (opened from the sidebar's "Classes" tree, page stories `SLAI/Pages/Session`) — used after class: recordings, diarized transcripts and speakers, goals/WIDA verdicts, summary, Q&A. Deeper analysis.
+  - **Session review** (opened from the sidebar's "Classes" tree, page stories `SLAI/Pages/Session`) — used after class: recordings, one transcript (its Speakers switch shows who spoke), goal verdicts and WIDA levels, summary, Q&A. Deeper analysis.
 - Keep the two modes structurally consistent:
   - Layout: AI panels (Summary, Q&A) on the left, primary content (live transcript / analysis tabs) on the right.
   - Recording time is per group: in Live it sits beside the transcript title (`TranscriptGroup.recordedSeconds`, pauses excluded) — no session-wide timer in the toolbar. A single-recording page (quick recording) keeps its `RecordingTimer compact` in the toolbar. Timing never goes in the breadcrumb title.
@@ -63,7 +63,7 @@
 ## Composition Patterns (one shape per job)
 
 - **Single-task forms** (new session, add recording, group setup, auth, recording): `Card` → `CardHeader` (`CardTitle`, then `CardDescription` — never above it) → `CardContent` with `FieldGroup` → `CardFooter` with one full-width, default-size primary action. Optional fields say "— optional"; no asterisks.
-- **Page frames:** single-card task pages center the card vertically and horizontally (`flex items-center-safe justify-center overflow-y-auto p-(--shell-gap)`; `-safe` keeps tall cards scrollable), forms `max-w-lg`; student (phone) screens `max-w-sm`, centered the same way. Content areas pad with `--shell-gap`.
+- **Page frames:** single-card task pages center the card vertically and horizontally (`flex items-center-safe justify-center overflow-y-auto p-(--shell-gap)`; `-safe` keeps tall cards scrollable), forms `max-w-lg` (except SLAI's teacher forms, New session and Add recording: full width from the top, two columns, the action right-aligned); student (phone) screens `max-w-sm`, centered the same way. Content areas pad with `--shell-gap`.
 - **Card headers** are text only (`CardTitle` + `CardDescription`) — no icon tiles above the title.
 - **Headings** use the type scale by role: page title `text-h2 md:text-h1` (marketing `md:text-display`, home hero `lg:text-hero`), section `text-h2 md:text-h1`, subsection and dialog/auth card titles `text-h3`, card titles default `CardTitle`.
 - **Status cards** (loading, saving, saved, failed, pending — anything without a form) follow the Showcase's "Syncing your accounts": `Card` → `CardContent className="p-0"` → `Empty className="p-4"` with icon → title → description → actions. Never a `CardTitle` above an icon.

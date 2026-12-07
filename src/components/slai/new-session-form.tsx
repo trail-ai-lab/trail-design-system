@@ -3,6 +3,7 @@
 import * as React from "react"
 import { PlayIcon, UploadIcon } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -14,11 +15,13 @@ import {
 } from "@/components/ui/card"
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
   FieldSet,
+  FieldTitle,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -45,6 +48,7 @@ import { SessionMaterialsPicker } from "@/components/slai/session-materials-pick
 import { isNameTaken } from "@/components/slai/lib/name-key"
 import {
   StandardMultiPicker,
+  StandardPicker,
   type StandardOption,
 } from "@/components/slai/standard-picker"
 
@@ -57,7 +61,11 @@ const NEW_CLASS = "__new_class__"
  * materials section always shows; its picker and Upload wait for a class.
  * A "Session goals" section always has a free-text session objective
  * (optional); with `standards` it also picks the standards (e.g. CCSS) the
- * session works on — any number, all optional.
+ * session works on — any number, all optional. With `widaChecks` it says
+ * that English learners also get a WIDA speaking level.
+ *
+ * Give it the page's full width: a wide card has two columns, a narrow one
+ * stacks them.
  */
 function NewSessionForm({
   classes,
@@ -88,6 +96,8 @@ function NewSessionForm({
   onStandardCodeChange,
   defaultStandardGrade,
   onStandardGradeChange,
+  singleStandard = false,
+  widaChecks = false,
   className,
 }: {
   classes: string[]
@@ -155,6 +165,11 @@ function NewSessionForm({
   /** Passed to `StandardPicker`: the grade it opens on, e.g. the last one used */
   defaultStandardGrade?: number
   onStandardGradeChange?: (grade: number) => void
+  /** A session works on one standard at most: picks one instead of several */
+  singleStandard?: boolean
+  /** Checks also rate English learners' speaking on WIDA; says so under the
+   * goals. Nothing to pick: it's automatic */
+  widaChecks?: boolean
   className?: string
 }) {
   const uid = React.useId()
@@ -204,203 +219,243 @@ function NewSessionForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {/* Two columns when the card is wide: the session on the left, its
+            languages on the right. The outer group is the size container. */}
         <FieldGroup>
-          <FieldSet>
-            <SectionLabel asChild>
-              <legend className="mb-3">Session details</legend>
-            </SectionLabel>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={classTaken || undefined}>
-                <FieldLabel htmlFor={`${uid}-new-session-class`}>
-                  Class
-                </FieldLabel>
-                <Select
-                  value={klass}
-                  onValueChange={(next) => {
-                    setKlass(next)
-                    setMaterialIds([])
-                  }}
-                >
-                  <SelectTrigger
-                    id={`${uid}-new-session-class`}
-                    className="w-full"
-                  >
-                    <SelectValue placeholder="Select a class…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {classes.length > 0 && (
-                      <SelectGroup>
-                        {classes.map((name) => (
-                          <SelectItem key={name} value={name}>
-                            {name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
+          <div className="grid items-start gap-x-10 gap-y-6 @3xl/field-group:grid-cols-2">
+            <FieldGroup>
+              <FieldSet>
+                <SectionLabel asChild>
+                  <legend className="mb-3">Session details</legend>
+                </SectionLabel>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field data-invalid={classTaken || undefined}>
+                    <FieldLabel htmlFor={`${uid}-new-session-class`}>
+                      Class
+                    </FieldLabel>
+                    <Select
+                      value={klass}
+                      onValueChange={(next) => {
+                        setKlass(next)
+                        setMaterialIds([])
+                      }}
+                    >
+                      <SelectTrigger
+                        id={`${uid}-new-session-class`}
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Select a class…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {classes.length > 0 && (
+                          <SelectGroup>
+                            {classes.map((name) => (
+                              <SelectItem key={name} value={name}>
+                                {name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        )}
+                        {allowNewClass && (
+                          <>
+                            {classes.length > 0 && <SelectSeparator />}
+                            <SelectGroup>
+                              <SelectItem value={NEW_CLASS}>
+                                + New class
+                              </SelectItem>
+                            </SelectGroup>
+                          </>
+                        )}
+                      </SelectContent>
+                    </Select>
+                    {creatingClass && (
+                      <Input
+                        aria-label="New class name"
+                        aria-invalid={classTaken || undefined}
+                        aria-describedby={
+                          classTaken ? `${uid}-new-class-error` : undefined
+                        }
+                        placeholder="e.g., Grade 4 Math"
+                        value={newClass}
+                        onChange={(event) => setNewClass(event.target.value)}
+                      />
                     )}
-                    {allowNewClass && (
-                      <>
-                        {classes.length > 0 && <SelectSeparator />}
-                        <SelectGroup>
-                          <SelectItem value={NEW_CLASS}>+ New class</SelectItem>
-                        </SelectGroup>
-                      </>
+                    {classTaken && (
+                      <FieldError id={`${uid}-new-class-error`}>
+                        This class already exists. Pick it from the list.
+                      </FieldError>
                     )}
-                  </SelectContent>
-                </Select>
-                {creatingClass && (
-                  <Input
-                    aria-label="New class name"
-                    aria-invalid={classTaken || undefined}
-                    aria-describedby={
-                      classTaken ? `${uid}-new-class-error` : undefined
-                    }
-                    placeholder="e.g., Grade 8 Science"
-                    value={newClass}
-                    onChange={(event) => setNewClass(event.target.value)}
-                  />
-                )}
-                {classTaken && (
-                  <FieldError id={`${uid}-new-class-error`}>
-                    This class already exists. Pick it from the list.
-                  </FieldError>
-                )}
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${uid}-new-session-name`}>
-                  Session
-                </FieldLabel>
-                <Input
-                  id={`${uid}-new-session-name`}
-                  placeholder="e.g., Period 3 — Aug 21"
-                  value={session}
-                  onChange={(event) => setSession(event.target.value)}
-                />
-              </Field>
-            </div>
-          </FieldSet>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={`${uid}-new-session-name`}>
+                      Session
+                    </FieldLabel>
+                    <Input
+                      id={`${uid}-new-session-name`}
+                      placeholder="e.g., Period 3 — Aug 21"
+                      value={session}
+                      onChange={(event) => setSession(event.target.value)}
+                    />
+                  </Field>
+                </div>
+              </FieldSet>
 
-          {materials && (
+              {materials && (
+                <FieldSet>
+                  <SectionLabel asChild>
+                    <legend className="mb-3">Course materials</legend>
+                  </SectionLabel>
+                  <Field>
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor={`${uid}-new-session-materials`}>
+                        For this session
+                        <span className="font-normal text-muted-foreground">
+                          — optional
+                        </span>
+                      </FieldLabel>
+                      {onUploadMaterials && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={!resolvedClass}
+                          onClick={() => onUploadMaterials(resolvedClass)}
+                        >
+                          <UploadIcon data-icon="inline-start" />
+                          Upload
+                        </Button>
+                      )}
+                    </div>
+                    <SessionMaterialsPicker
+                      id={`${uid}-new-session-materials`}
+                      materials={classMaterials}
+                      value={materialIds}
+                      onValueChange={setMaterialIds}
+                      disabled={!resolvedClass}
+                      placeholder={
+                        !resolvedClass
+                          ? "Pick a class first"
+                          : classMaterials.length === 0
+                            ? `No materials in ${resolvedClass} yet`
+                            : "Select materials"
+                      }
+                      onUploadNew={
+                        onUploadMaterials
+                          ? () => onUploadMaterials(resolvedClass)
+                          : undefined
+                      }
+                    />
+                  </Field>
+                </FieldSet>
+              )}
+
+              <FieldSet>
+                <SectionLabel asChild>
+                  <legend className="mb-3">Session goals</legend>
+                </SectionLabel>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor={`${uid}-new-session-objective`}>
+                      Session objective
+                      <span className="font-normal text-muted-foreground">
+                        — optional
+                      </span>
+                    </FieldLabel>
+                    <Textarea
+                      id={`${uid}-new-session-objective`}
+                      placeholder="e.g., Students explain why two fractions are equal using a drawing or a number line."
+                      value={objective}
+                      onChange={(event) => setObjective(event.target.value)}
+                      disabled={loading}
+                      className="min-h-20"
+                    />
+                    <FieldDescription>
+                      What students should be able to say or do by the end, in
+                      your words.
+                    </FieldDescription>
+                  </Field>
+                  {standards && (
+                    <Field>
+                      <FieldLabel htmlFor={`${uid}-new-session-standards`}>
+                        {standardLabel}{" "}
+                        {singleStandard ? "standard" : "standards"}
+                        <span className="font-normal text-muted-foreground">
+                          — optional
+                        </span>
+                      </FieldLabel>
+                      {singleStandard ? (
+                        <StandardPicker
+                          id={`${uid}-new-session-standards`}
+                          standards={standards}
+                          loading={standardsLoading}
+                          value={standardCodes[0] ?? null}
+                          onValueChange={(code) =>
+                            setStandardCodes(code ? [code] : [])
+                          }
+                          noneLabel="No standard"
+                          defaultGrade={defaultStandardGrade}
+                          onGradeChange={onStandardGradeChange}
+                          disabled={loading}
+                        />
+                      ) : (
+                        <StandardMultiPicker
+                          id={`${uid}-new-session-standards`}
+                          standards={standards}
+                          standardLabel={standardLabel}
+                          loading={standardsLoading}
+                          value={standardCodes}
+                          onValueChange={setStandardCodes}
+                          defaultGrade={defaultStandardGrade}
+                          onGradeChange={onStandardGradeChange}
+                          disabled={loading}
+                        />
+                      )}
+                      <FieldDescription>
+                        {singleStandard
+                          ? "Each student's talk is checked against it after the session; you can also change it later."
+                          : "Pick as many as the session works on. Each student's talk is checked against them after the session; you can also change them later."}
+                      </FieldDescription>
+                    </Field>
+                  )}
+                  {widaChecks && (
+                    <Field>
+                      <FieldContent>
+                        <FieldTitle>
+                          WIDA speaking levels
+                          <Badge variant="secondary">Automatic</Badge>
+                        </FieldTitle>
+                        <FieldDescription>
+                          English learners also get a WIDA level (1–6) for the
+                          English they speak, rated for their grade. Mark who is
+                          an English learner on the class&apos;s Students page.
+                        </FieldDescription>
+                      </FieldContent>
+                    </Field>
+                  )}
+                </FieldGroup>
+              </FieldSet>
+            </FieldGroup>
+
             <FieldSet>
               <SectionLabel asChild>
-                <legend className="mb-3">Course materials</legend>
+                <legend className="mb-3">Languages</legend>
               </SectionLabel>
-              <Field>
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor={`${uid}-new-session-materials`}>
-                    For this session
-                    <span className="font-normal text-muted-foreground">
-                      — optional
-                    </span>
-                  </FieldLabel>
-                  {onUploadMaterials && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={!resolvedClass}
-                      onClick={() => onUploadMaterials(resolvedClass)}
-                    >
-                      <UploadIcon data-icon="inline-start" />
-                      Upload
-                    </Button>
-                  )}
-                </div>
-                <SessionMaterialsPicker
-                  id={`${uid}-new-session-materials`}
-                  materials={classMaterials}
-                  value={materialIds}
-                  onValueChange={setMaterialIds}
-                  disabled={!resolvedClass}
-                  placeholder={
-                    !resolvedClass
-                      ? "Pick a class first"
-                      : classMaterials.length === 0
-                        ? `No materials in ${resolvedClass} yet`
-                        : "Select materials"
-                  }
-                  onUploadNew={
-                    onUploadMaterials
-                      ? () => onUploadMaterials(resolvedClass)
-                      : undefined
-                  }
-                />
-              </Field>
+              <LanguageSettingsForm
+                defaultValue={defaultLanguages}
+                languages={languages}
+                spokenLanguages={spokenLanguages}
+                translationLanguages={translationLanguages}
+                onValueChange={(value) => {
+                  languagesRef.current = value
+                }}
+              />
             </FieldSet>
-          )}
-
-          <FieldSet>
-            <SectionLabel asChild>
-              <legend className="mb-3">Session goals</legend>
-            </SectionLabel>
-            <FieldGroup className="gap-4">
-              <Field>
-                <FieldLabel htmlFor={`${uid}-new-session-objective`}>
-                  Session objective
-                  <span className="font-normal text-muted-foreground">
-                    — optional
-                  </span>
-                </FieldLabel>
-                <Textarea
-                  id={`${uid}-new-session-objective`}
-                  placeholder="e.g., Students explain why two ratios are equivalent using a table or a double number line."
-                  value={objective}
-                  onChange={(event) => setObjective(event.target.value)}
-                  disabled={loading}
-                  className="min-h-20"
-                />
-                <FieldDescription>
-                  What students should be able to say or do by the end, in your
-                  words.
-                </FieldDescription>
-              </Field>
-              {standards && (
-                <Field>
-                  <FieldLabel htmlFor={`${uid}-new-session-standards`}>
-                    {standardLabel} standards
-                    <span className="font-normal text-muted-foreground">
-                      — optional
-                    </span>
-                  </FieldLabel>
-                  <StandardMultiPicker
-                    id={`${uid}-new-session-standards`}
-                    standards={standards}
-                    standardLabel={standardLabel}
-                    loading={standardsLoading}
-                    value={standardCodes}
-                    onValueChange={setStandardCodes}
-                    defaultGrade={defaultStandardGrade}
-                    onGradeChange={onStandardGradeChange}
-                    disabled={loading}
-                  />
-                  <FieldDescription>
-                    Pick as many as the session works on. Each student&apos;s
-                    talk is checked against them after the session; you can also
-                    change them later.
-                  </FieldDescription>
-                </Field>
-              )}
-            </FieldGroup>
-          </FieldSet>
-
-          <FieldSet>
-            <SectionLabel asChild>
-              <legend className="mb-3">Languages</legend>
-            </SectionLabel>
-            <LanguageSettingsForm
-              defaultValue={defaultLanguages}
-              languages={languages}
-              spokenLanguages={spokenLanguages}
-              translationLanguages={translationLanguages}
-              onValueChange={(value) => {
-                languagesRef.current = value
-              }}
-            />
-          </FieldSet>
+          </div>
         </FieldGroup>
       </CardContent>
-      <CardFooter>
+      <CardFooter className="@container/new-session-footer">
         <Button
-          className="w-full"
+          className="w-full @3xl/new-session-footer:ml-auto @3xl/new-session-footer:w-auto"
           disabled={!resolvedClass || classTaken || loading}
           onClick={() =>
             onStartSession?.({

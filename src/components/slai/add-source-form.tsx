@@ -58,6 +58,9 @@ export interface AddSourceUpload {
  * languages spoken, then upload. With `multiple`, several files at once, and
  * (given `classes`) the choice to keep them as separate recordings or put
  * them in a new or existing session, each recording as its own group.
+ *
+ * Give it the page's full width: with `multiple`, a wide card has two
+ * columns, a narrow one stacks them.
  */
 function AddSourceForm({
   languageOptions,
@@ -210,9 +213,9 @@ function SingleSourceForm({
           />
         )}
       </CardContent>
-      <CardFooter>
+      <CardFooter className="@container/add-source-footer">
         <Button
-          className="w-full"
+          className="w-full @3xl/add-source-footer:ml-auto @3xl/add-source-footer:w-auto"
           disabled={!file || uploading}
           onClick={() =>
             file && onUpload?.(file, { name: name.trim(), languages })
@@ -283,153 +286,159 @@ function MultipleSourcesForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {/* Two columns when the card is wide: the files on the left, their
+            settings on the right. The outer group is the size container. */}
         <FieldGroup>
-          <FieldSet>
-            <SectionLabel asChild>
-              <legend className="mb-3">Recordings</legend>
-            </SectionLabel>
-            <div className="flex flex-col gap-3">
-              {uploads.map((upload, index) => {
-                const state = fileStates?.[index]
-                return (
-                  <div
-                    key={`${upload.file.name}-${index}`}
-                    className="flex flex-col gap-2"
-                  >
-                    <FileUploadItem
-                      name={upload.file.name}
-                      size={upload.file.size}
-                      status={state?.status}
-                      progress={state?.progress}
-                      error={state?.error}
-                      disabled={loading}
-                      onRetry={onRetry ? () => onRetry(index) : undefined}
-                      onRemove={
-                        started
-                          ? undefined
-                          : () =>
-                              setUploads((current) =>
-                                current.filter((_, i) => i !== index)
-                              )
-                      }
-                    />
-                    {!started && (
-                      <Input
-                        aria-label={`Name for ${upload.file.name} — optional`}
-                        placeholder={upload.file.name}
-                        value={upload.name}
-                        onChange={(event) =>
-                          setUploads((current) =>
-                            current.map((u, i) =>
-                              i === index
-                                ? { ...u, name: event.target.value }
-                                : u
-                            )
-                          )
-                        }
-                      />
-                    )}
-                  </div>
-                )
-              })}
-              {!started && (
-                <Dropzone
-                  accept={accept}
-                  multiple
-                  title={
-                    count
-                      ? "Add more files"
-                      : "Drag and drop files or click to browse"
-                  }
-                  description="Audio files"
-                  onFilesSelected={addFiles}
-                />
-              )}
-            </div>
-          </FieldSet>
-
-          <Field>
-            <FieldLabel htmlFor={`${uid}-languages`}>
-              Languages spoken
-              <span className="font-normal text-muted-foreground">
-                — optional
-              </span>
-            </FieldLabel>
-            <LanguageMultiSelect
-              id={`${uid}-languages`}
-              options={languageOptions}
-              value={languages}
-              onValueChange={setLanguages}
-              disabled={started}
-              helperText="Applies to every recording. Helps transcription accuracy."
-            />
-          </Field>
-
-          {classes && (
+          <div className="grid items-start gap-x-10 gap-y-6 @3xl/field-group:grid-cols-2">
             <FieldSet>
               <SectionLabel asChild>
-                <legend className="mb-3">Save to</legend>
+                <legend className="mb-3">Recordings</legend>
               </SectionLabel>
-              <RadioGroup
-                value={target}
-                onValueChange={(next) =>
-                  setTarget(next as "recordings" | "session")
-                }
-                disabled={started}
-                aria-label="Save to"
-                className="grid gap-3 sm:grid-cols-2"
-              >
-                <FieldLabel htmlFor={`${uid}-to-recordings`}>
-                  <Field orientation="horizontal">
-                    <RadioGroupItem
-                      value="recordings"
-                      id={`${uid}-to-recordings`}
-                      aria-labelledby={`${uid}-to-recordings-title`}
-                    />
-                    <FieldContent>
-                      <FieldTitle id={`${uid}-to-recordings-title`}>
-                        Separate recordings
-                      </FieldTitle>
-                      <FieldDescription>
-                        Each file is reviewed on its own.
-                      </FieldDescription>
-                    </FieldContent>
-                  </Field>
-                </FieldLabel>
-                <FieldLabel htmlFor={`${uid}-to-session`}>
-                  <Field orientation="horizontal">
-                    <RadioGroupItem
-                      value="session"
-                      id={`${uid}-to-session`}
-                      aria-labelledby={`${uid}-to-session-title`}
-                    />
-                    <FieldContent>
-                      <FieldTitle id={`${uid}-to-session-title`}>
-                        A session
-                      </FieldTitle>
-                      <FieldDescription>
-                        Each file becomes a group, named after it.
-                      </FieldDescription>
-                    </FieldContent>
-                  </Field>
-                </FieldLabel>
-              </RadioGroup>
-              {toSession && (
-                <SessionDestinationFields
-                  className="mt-4"
-                  classes={classes}
-                  dateDescription="Leave empty to use the upload time."
-                  disabled={started}
-                  onValueChange={setDestination}
-                />
-              )}
+              <div className="flex flex-col gap-3">
+                {uploads.map((upload, index) => {
+                  const state = fileStates?.[index]
+                  return (
+                    <div
+                      key={`${upload.file.name}-${index}`}
+                      className="flex flex-col gap-2"
+                    >
+                      <FileUploadItem
+                        name={upload.file.name}
+                        size={upload.file.size}
+                        status={state?.status}
+                        progress={state?.progress}
+                        error={state?.error}
+                        disabled={loading}
+                        onRetry={onRetry ? () => onRetry(index) : undefined}
+                        onRemove={
+                          started
+                            ? undefined
+                            : () =>
+                                setUploads((current) =>
+                                  current.filter((_, i) => i !== index)
+                                )
+                        }
+                      />
+                      {!started && (
+                        <Input
+                          aria-label={`Name for ${upload.file.name} — optional`}
+                          placeholder={upload.file.name}
+                          value={upload.name}
+                          onChange={(event) =>
+                            setUploads((current) =>
+                              current.map((u, i) =>
+                                i === index
+                                  ? { ...u, name: event.target.value }
+                                  : u
+                              )
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  )
+                })}
+                {!started && (
+                  <Dropzone
+                    accept={accept}
+                    multiple
+                    title={
+                      count
+                        ? "Add more files"
+                        : "Drag and drop files or click to browse"
+                    }
+                    description="Audio files"
+                    onFilesSelected={addFiles}
+                  />
+                )}
+              </div>
             </FieldSet>
-          )}
+
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor={`${uid}-languages`}>
+                  Languages spoken
+                  <span className="font-normal text-muted-foreground">
+                    — optional
+                  </span>
+                </FieldLabel>
+                <LanguageMultiSelect
+                  id={`${uid}-languages`}
+                  options={languageOptions}
+                  value={languages}
+                  onValueChange={setLanguages}
+                  disabled={started}
+                  helperText="Applies to every recording. Helps transcription accuracy."
+                />
+              </Field>
+
+              {classes && (
+                <FieldSet>
+                  <SectionLabel asChild>
+                    <legend className="mb-3">Save to</legend>
+                  </SectionLabel>
+                  <RadioGroup
+                    value={target}
+                    onValueChange={(next) =>
+                      setTarget(next as "recordings" | "session")
+                    }
+                    disabled={started}
+                    aria-label="Save to"
+                    className="grid gap-3 sm:grid-cols-2"
+                  >
+                    <FieldLabel htmlFor={`${uid}-to-recordings`}>
+                      <Field orientation="horizontal">
+                        <RadioGroupItem
+                          value="recordings"
+                          id={`${uid}-to-recordings`}
+                          aria-labelledby={`${uid}-to-recordings-title`}
+                        />
+                        <FieldContent>
+                          <FieldTitle id={`${uid}-to-recordings-title`}>
+                            Separate recordings
+                          </FieldTitle>
+                          <FieldDescription>
+                            Each file is reviewed on its own.
+                          </FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    </FieldLabel>
+                    <FieldLabel htmlFor={`${uid}-to-session`}>
+                      <Field orientation="horizontal">
+                        <RadioGroupItem
+                          value="session"
+                          id={`${uid}-to-session`}
+                          aria-labelledby={`${uid}-to-session-title`}
+                        />
+                        <FieldContent>
+                          <FieldTitle id={`${uid}-to-session-title`}>
+                            A session
+                          </FieldTitle>
+                          <FieldDescription>
+                            Each file becomes a group, named after it.
+                          </FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    </FieldLabel>
+                  </RadioGroup>
+                  {toSession && (
+                    <SessionDestinationFields
+                      className="mt-4"
+                      classes={classes}
+                      dateDescription="Leave empty to use the upload time."
+                      disabled={started}
+                      onValueChange={setDestination}
+                    />
+                  )}
+                </FieldSet>
+              )}
+            </FieldGroup>
+          </div>
         </FieldGroup>
       </CardContent>
-      <CardFooter>
+      <CardFooter className="@container/add-source-footer">
         <Button
-          className="w-full"
+          className="w-full @3xl/add-source-footer:ml-auto @3xl/add-source-footer:w-auto"
           disabled={!canUpload}
           onClick={() =>
             onUploadMany?.(

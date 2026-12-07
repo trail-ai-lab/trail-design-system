@@ -9,7 +9,12 @@ import { InviteStudentsSheet } from "@/components/slai/invite-students-sheet"
 import { LanguageSettingsSheet } from "@/components/slai/language-settings-sheet"
 import { SessionActions } from "@/components/slai/session-actions"
 import { type ChatMessage } from "@/components/slai/session-chat"
-import { CLASSES, PageSidebar } from "./_page-fixtures"
+import {
+  CLASS_LANGUAGES,
+  CLASS_NAME,
+  CLASSES,
+  PageSidebar,
+} from "./_page-fixtures"
 import { SummaryQaPanel } from "@/components/slai/summary-qa-panel"
 import {
   type SummaryRange,
@@ -25,8 +30,15 @@ import { PanelToggle } from "@/components/patterns/panel-toggle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
 import type { StudentInsight } from "@/components/slai/student-insight-card"
-import { overallVerdict } from "@/components/slai/lib/verdict"
+import { StandardPicker } from "@/components/slai/standard-picker"
+import {
+  GROUP_1_LINES,
+  GROUP_2_LINES,
+  LIVE_LINE_COUNT,
+  type SessionLine,
+} from "./_session-fixtures"
 import { STANDARDS } from "./_standard-fixtures"
+import { GOAL, OBJECTIVE } from "./_student-fixtures"
 import { cn } from "@/lib/utils"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
@@ -65,63 +77,28 @@ const ACTIVITIES = [
   },
 ]
 
+/** The shared script's lines as the live transcript shows them. */
+const toLive = (lines: SessionLine[]): TranscriptGroup["entries"] =>
+  lines.map(({ speaker, time, ...line }) => ({
+    ...line,
+    timestamp: time,
+    speaker:
+      speaker === "Ms. Lee"
+        ? { name: speaker, role: "teacher" as const }
+        : { name: speaker },
+  }))
+
 const GROUPS: TranscriptGroup[] = [
   {
     id: "group-1",
     name: "Group 1",
-    memberCount: 5,
+    memberCount: 4,
     active: true,
     status: "recording",
     startedAt: "3:38 PM",
     recordedSeconds: 1324,
-    students: ["Aarav", "Mia", "Jordan"],
-    entries: [
-      {
-        id: "1",
-        timestamp: "3:39 PM",
-        language: "English",
-        original: "Hello, hello. Okay, we're recording now.",
-      },
-      {
-        id: "2",
-        timestamp: "3:40 PM",
-        language: "English",
-        original: "Gravity pulls the ball down the ramp, so it speeds up.",
-        speaker: { name: "Aarav" },
-      },
-      {
-        id: "3",
-        timestamp: "3:41 PM",
-        language: "Marathi",
-        original: "उताराचा कोन वाढवला तर चेंडू वेगाने जाईल.",
-        speaker: { name: "Mia" },
-        translation:
-          "If we increase the angle of the ramp, the ball will go faster.",
-      },
-      {
-        id: "4",
-        timestamp: "3:43 PM",
-        language: "English",
-        original:
-          "Let's test it with three different angles and time each run.",
-        speaker: { name: "Jordan" },
-      },
-      {
-        id: "5",
-        timestamp: "3:44 PM",
-        language: "Marathi",
-        original: "मी कोन मोजतो, तू वेळ नोंदव.",
-        speaker: { name: "Mia" },
-        translation: "I will measure the angle, you record the time.",
-      },
-      {
-        id: "6",
-        timestamp: "3:46 PM",
-        language: "English",
-        original: "First run at fifteen degrees took about two seconds.",
-        speaker: { name: "Jordan" },
-      },
-    ],
+    students: ["Rosa", "Liam", "Mateo", "Noah"],
+    entries: toLive(GROUP_1_LINES.slice(0, LIVE_LINE_COUNT)),
   },
   {
     id: "group-2",
@@ -131,176 +108,70 @@ const GROUPS: TranscriptGroup[] = [
     status: "paused",
     startedAt: "3:41 PM",
     recordedSeconds: 761,
-    students: ["Sam", "Priya"],
-    entries: [
-      {
-        id: "1",
-        timestamp: "3:42 PM",
-        language: "English",
-        original: "Should we start with the steepest ramp or the flattest?",
-        speaker: { name: "Ms. Lee", role: "teacher" },
-      },
-      {
-        id: "2",
-        timestamp: "3:45 PM",
-        language: "English",
-        original: "Flattest first, so we have a baseline to compare against.",
-        speaker: { name: "Priya" },
-      },
-    ],
+    students: ["Sofía", "Diego"],
+    entries: toLive(GROUP_2_LINES),
   },
 ]
 
-// Live goal results for Group 1: the session objective, two standards,
-// WIDA for English learners, cultural connections and academic language.
-const LIVE_OBJECTIVE =
-  "Students explain, with their measurements, how the ramp's angle changes the ball's speed."
-const LIVE_GOALS = ["7.RP.1", "7.RP.2a"].map((code) => ({
-  heading: "Grade 7 · Ratios and Proportional Relationships",
-  code,
-  description: STANDARDS.find((s) => s.code === code)!.text,
-}))
-
-/** A student's result with its overall verdict: the weakest standard. */
-function liveInsight(
-  student: Omit<StudentInsight, "standard"> & {
-    standards: NonNullable<StudentInsight["standards"]>
-  }
-): StudentInsight {
-  const verdicts = student.standards.map((r) => r.verdict)
-  return {
-    ...student,
-    standard: verdicts.every((v) => v === null)
-      ? { verdict: null, noVerdictReason: "Said too little to judge" }
-      : { verdict: overallVerdict(verdicts) },
-  }
+// Live goal results for Group 1, from what was said up to 3:49 PM: the
+// session objective, its standard, WIDA for English learners and academic
+// language. Rosa's cultural connection comes later, in the session review.
+const MATEO_FIFTEEN = { quote: "Fifteen degree, two second.", time: "3:47 PM" }
+const LIAM_TWICE = {
+  quote: "Thirty degrees took one second, so fifteen took two times as long.",
+  time: "3:48 PM",
+}
+const ROSA_PLAN = {
+  quote: "Let's test it with three different angles and time each run.",
+  time: "3:43 PM",
 }
 
 const LIVE_INSIGHTS: StudentInsight[] = [
-  liveInsight({
-    id: "aarav",
-    name: "Aarav",
-    primaryLanguage: "English",
-    words: 96,
+  {
+    id: "mateo",
+    name: "Mateo",
+    primaryLanguage: "Spanish",
     objective: {
       verdict: "partial",
       reasoning:
-        "Aarav linked a steeper ramp to a faster ball but hasn't used the group's times to show it.",
+        "Mateo predicted that a higher ramp makes the ball faster but hasn't used a time to show it yet.",
       evidence: [
         {
-          quote: "Gravity pulls the ball down the ramp, so it speeds up.",
-          time: "3:40 PM",
-        },
-        {
-          quote: "The steep one was way faster, like twice as fast.",
-          time: "3:46 PM",
-        },
-      ],
-    },
-    standards: [
-      {
-        code: "7.RP.1",
-        verdict: "partial",
-        reasoning:
-          "Aarav compared distance and time but didn't work out a speed per second.",
-        evidence: [
-          {
-            quote: "It went the whole meter in two seconds on the steep one.",
-            time: "3:45 PM",
-          },
-        ],
-      },
-      {
-        code: "7.RP.2a",
-        verdict: "not-yet",
-        reasoning:
-          'Aarav said "twice as fast" without checking whether doubling the angle doubles the speed.',
-        evidence: [
-          {
-            quote: "The steep one was way faster, like twice as fast.",
-            time: "3:46 PM",
-          },
-        ],
-      },
-    ],
-    widaLevel: null,
-    academicTerms: [
-      { term: "gravity" },
-      { term: "speeds up" },
-      { term: "meter" },
-    ],
-    culturalConnections: [],
-    actionPrompt:
-      'Ask Aarav to check "twice as fast" against the times they recorded.',
-  }),
-  liveInsight({
-    id: "mia",
-    name: "Mia",
-    primaryLanguage: "Marathi",
-    words: 61,
-    objective: {
-      verdict: "not-yet",
-      reasoning:
-        "Mia predicted a steeper ramp makes the ball faster but hasn't used a measurement yet.",
-      evidence: [
-        {
-          quote: "उताराचा कोन वाढवला तर चेंडू वेगाने जाईल.",
-          translation:
-            "If we increase the angle of the ramp, the ball will go faster.",
-          language: "Marathi",
+          quote: "Si subimos la rampa, la pelota va más rápido.",
+          translation: "If we raise the ramp, the ball goes faster.",
+          language: "Spanish",
           time: "3:41 PM",
         },
       ],
     },
-    standards: [
-      {
-        code: "7.RP.1",
-        verdict: "partial",
-        reasoning:
-          "Mia split the work into angle and time, the two quantities to compare, but hasn't compared them yet.",
-        evidence: [
-          {
-            quote: "मी कोन मोजतो, तू वेळ नोंदव.",
-            translation: "I will measure the angle, you record the time.",
-            language: "Marathi",
-            time: "3:44 PM",
-          },
-          {
-            quote: "Thirty degree, two second.",
-            time: "3:47 PM",
-          },
-        ],
-      },
-      {
-        code: "7.RP.2a",
-        verdict: "not-yet",
-        reasoning:
-          "Mia hasn't said whether speed grows in the same ratio as the angle.",
-      },
-    ],
+    standard: {
+      verdict: "not-yet",
+      reasoning: "Mateo read out one time but hasn't compared it with another.",
+    },
+    evidence: [MATEO_FIFTEEN],
     widaLevel: {
       score: 2.3,
-      gradeCluster: "6–8",
+      gradeCluster: "4–5",
       reasoning:
-        "Mia used short English phrases with numbers and units and explained her idea in Marathi.",
+        "Mateo used short English phrases with numbers and units and explained ideas in Spanish.",
       criteria: [
         {
           criterion: "Organization of language",
           level: 2,
           reasoning: "Gave a measurement but didn't connect it to a claim.",
-          evidence: [{ quote: "Thirty degree, two second.", time: "3:47 PM" }],
+          evidence: [MATEO_FIFTEEN],
         },
         {
           criterion: "Density of language",
           level: 2,
           reasoning: "Short phrases of a number and a unit.",
-          evidence: [{ quote: "Thirty degree, two second.", time: "3:47 PM" }],
+          evidence: [MATEO_FIFTEEN],
         },
         {
           criterion: "Precision of language",
           level: 3,
           reasoning: "Named the right units for angle and time.",
-          evidence: [{ quote: "Thirty degree, two second.", time: "3:47 PM" }],
+          evidence: [MATEO_FIFTEEN],
         },
         {
           criterion: "Cohesion of language",
@@ -308,49 +179,109 @@ const LIVE_INSIGHTS: StudentInsight[] = [
           notRatedReason: "Not enough English to rate",
         },
       ],
-      functions: ["Explain"],
+      functions: ["Inform"],
     },
-    academicTerms: [
-      { term: "कोन", language: "MR" },
-      { term: "उतार", language: "MR" },
-      { term: "degree" },
-    ],
-    culturalConnections: [
+    academicTerms: [{ term: "ángulo", language: "ES" }, { term: "degree" }],
+    culturalConnections: [],
+    actionPrompt: "Ask Mateo to compare the two times. Spanish is fine.",
+  },
+  {
+    id: "liam",
+    name: "Liam",
+    primaryLanguage: "English",
+    objective: {
+      verdict: "met",
+      reasoning:
+        "Liam used both times to show that the ball is faster on the steeper ramp.",
+      evidence: [LIAM_TWICE],
+    },
+    standard: {
+      verdict: "met",
+      reasoning:
+        'Liam compared the two runs by multiplying and said "two times as long".',
+    },
+    evidence: [LIAM_TWICE],
+    widaLevel: null,
+    academicTerms: [{ term: "gravity" }, { term: "times as long" }],
+    culturalConnections: [],
+    actionPrompt:
+      "Have Liam write the comparison as a multiplication equation: 2 = 2 × 1.",
+  },
+  {
+    id: "rosa",
+    name: "Rosa",
+    primaryLanguage: "Spanish",
+    objective: {
+      verdict: "partial",
+      reasoning:
+        "Rosa compared the times but hasn't said yet what the angle has to do with it.",
+      evidence: [ROSA_PLAN],
+    },
+    standard: {
+      verdict: "met",
+      reasoning:
+        "Rosa said the time is double and gave the multiplication behind it.",
+    },
+    evidence: [
       {
-        description:
-          "Mia compared the ramp to the steep ghat roads near her grandparents' village, where buses go slowly downhill.",
-        quote: "आमच्या गावाकडच्या घाटात बस खाली येताना ब्रेक लावते.",
-        translation:
-          "In the ghat near our village, the bus brakes when it comes down.",
-        language: "Marathi",
-        time: "3:43 PM",
+        quote: "Es el doble, porque uno por dos es dos.",
+        translation: "It's double, because one times two is two.",
+        language: "Spanish",
+        time: "3:49 PM",
       },
     ],
-    actionPrompt: "Ask Mia what happens to the time when the angle doubles.",
-  }),
-  liveInsight({
-    id: "jordan",
-    name: "Jordan",
-    primaryLanguage: "English",
-    words: 12,
-    objective: { verdict: null, noVerdictReason: "Said too little to judge" },
-    standards: [
-      { code: "7.RP.1", verdict: null },
-      { code: "7.RP.2a", verdict: null },
+    widaLevel: {
+      score: 3.7,
+      gradeCluster: "4–5",
+      reasoning: "Rosa gave the group a clear plan in a full English sentence.",
+      criteria: [
+        {
+          criterion: "Organization of language",
+          level: 4,
+          reasoning: "Stated a plan with its steps.",
+          evidence: [ROSA_PLAN],
+        },
+        {
+          criterion: "Precision of language",
+          level: 4,
+          reasoning: "Used angles and run correctly.",
+          evidence: [ROSA_PLAN],
+        },
+        {
+          criterion: "Grammatical complexity",
+          level: 3,
+          reasoning: "Joined two actions with and.",
+          evidence: [ROSA_PLAN],
+        },
+      ],
+      functions: ["Inform"],
+    },
+    academicTerms: [
+      { term: "transportador", language: "ES" },
+      { term: "el doble", language: "ES" },
+      { term: "angles" },
     ],
-    widaLevel: null,
-    academicTerms: [],
     culturalConnections: [],
-  }),
+    actionPrompt: "Ask Rosa why the smaller angle takes longer.",
+  },
+  {
+    id: "noah",
+    name: "Noah",
+    primaryLanguage: "English",
+    objective: { verdict: null, noVerdictReason: "Said too little to judge" },
+    standard: { verdict: null, noVerdictReason: "Said too little to judge" },
+    widaLevel: null,
+    culturalConnections: [],
+  },
 ]
 
 const SUMMARIES: Record<string, string> = {
   [ALL_GROUPS]:
-    "Both groups are investigating how ramp angle affects ball speed. Group 1 is timing runs across three angles; Group 2 is establishing a flat baseline first. Both are converging on the idea that a steeper ramp produces greater acceleration.",
+    "Both groups are testing how a ramp's angle changes a ball's speed. Group 1 is measuring angles with a protractor and timing each run; Group 2 timed the lowest ramp first. Students are sharing ideas in both English and Spanish.",
   "group-1":
-    "Group 1 is testing how ramp angle affects ball speed. They connected steeper ramps to greater acceleration and are designing a three-angle comparison, splitting up angle measurement and timing.",
+    "Group 1 is testing how the ramp's angle changes the ball's speed. Mateo predicted in Spanish that a higher ramp is faster. The run at 15° took two seconds and the run at 30° took one; Liam and Rosa call that two times as long, while Mateo says one second more.",
   "group-2":
-    "Group 2 is setting up their method: they decided to run the flattest ramp first to establish a baseline before comparing steeper angles.",
+    "Group 2 decided to test the lowest ramp first so they can compare the others to it. Sofía gave the reason in Spanish, and Diego timed the first run at about three seconds.",
 }
 
 // Earlier summaries per scope, newest first (the current one is SUMMARIES).
@@ -387,20 +318,21 @@ const CHATS: Record<string, ChatMessage[]> = {
     {
       id: "1",
       role: "user",
-      content: "Which group is closest to identifying acceleration?",
+      content:
+        "Which group is closest to explaining how the angle changes the speed?",
     },
     {
       id: "2",
       role: "assistant",
       content:
-        "Group 1 — they linked a steeper ramp angle to the ball speeding up and are now timing runs at three angles, which sets up a comparison of how speed changes over time. Group 2 is still establishing their baseline.",
+        "Group 1 — they predicted that a higher ramp is faster and have timed runs at two angles, so they can compare them. Group 2 has only timed the lowest ramp.",
       grounding: "transcript-curriculum",
       materials: [
         {
-          name: "Unit 3 — Forces and motion.pptx",
+          name: "Unit 3 — Energy and motion.pptx",
           location: "slide 14",
           excerpt:
-            "Acceleration is how quickly velocity changes. Compare how long the ball takes over equal distances to see whether it is speeding up.",
+            "A faster ball takes less time to go the same distance. Compare the times to see which ramp makes the ball faster.",
         },
       ],
     },
@@ -409,13 +341,13 @@ const CHATS: Record<string, ChatMessage[]> = {
     {
       id: "1",
       role: "user",
-      content: "Is Group 1 using the right variables?",
+      content: "Is Group 1 running a fair test?",
     },
     {
       id: "2",
       role: "assistant",
       content:
-        "Yes — they're varying ramp angle and measuring time per run while keeping the ball and ramp length fixed, which is a clean controlled comparison. Click to see where they said it.",
+        "Yes — they plan to change only the ramp's angle and time each run, so they can compare the times. Click to see where they said it.",
       grounding: "transcript",
       highlight: "Let's test it with three different angles and time each run.",
     },
@@ -436,6 +368,8 @@ function ActiveSessionPage({
   defaultTab?: "goals" | "transcript"
 }) {
   const [tab, setTab] = React.useState(defaultTab)
+  // Sample results exist for GOAL only; another standard makes them stale.
+  const [standard, setStandard] = React.useState<string | null>(GOAL.code)
   const [checking, setChecking] = React.useState(false)
   // Which panels show; the last one showing can't be hidden.
   const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
@@ -450,6 +384,7 @@ function ActiveSessionPage({
   // Whether new answers also draw on course materials; off by default.
   const [curriculum, setCurriculum] = React.useState(false)
   const [activity, setActivity] = React.useState("none")
+  const [voiceSamples, setVoiceSamples] = React.useState(true)
   const [groups, setGroups] = React.useState(GROUPS)
   const [scope, setScope] = React.useState(GROUPS[0].id)
 
@@ -499,7 +434,7 @@ function ActiveSessionPage({
       sidebar={SLAI_SIDEBAR}
       title={
         <PageBreadcrumb
-          items={[{ label: "Physics" }, { label: "Period 3 — Aug 21" }]}
+          items={[{ label: "Grade 4 Science" }, { label: "Period 3 — Aug 21" }]}
         />
       }
       toolbar={
@@ -598,18 +533,32 @@ function ActiveSessionPage({
             >
               <GoalsPanel
                 standardLabel="CCSS"
-                objective={LIVE_OBJECTIVE}
-                goals={LIVE_GOALS}
+                objective={OBJECTIVE}
+                goal={GOAL}
+                stale={
+                  standard === GOAL.code
+                    ? undefined
+                    : "The session's standard changed since these results."
+                }
+                standardPicker={
+                  <StandardPicker
+                    aria-label="Session standard"
+                    standards={STANDARDS}
+                    value={standard}
+                    onValueChange={setStandard}
+                    noneLabel="No standard"
+                  />
+                }
                 students={scope === "group-1" ? LIVE_INSIGHTS : []}
                 provisional
-                checkedAt="3:45 PM"
-                newLines={scope === "group-1" ? 3 : undefined}
+                checkedAt={scope === "group-1" ? "3:49 PM" : undefined}
+                newLines={scope === "group-1" ? 1 : undefined}
                 loading={checking}
                 onCheck={() => {
                   setChecking(true)
                   setTimeout(() => setChecking(false), 1500)
                 }}
-                missingSamples={scope === "group-2" ? ["Sam"] : undefined}
+                missingSamples={scope === "group-2" ? ["Diego"] : undefined}
               />
             </TabsContent>
             <TabsContent value="transcript" className="min-h-0">
@@ -641,10 +590,11 @@ function ActiveSessionPage({
       <UploadMaterialsSheet
         open={sheet === "materials"}
         onOpenChange={(open) => setSheet(open ? "materials" : null)}
-        klass="Physics"
+        klass="Grade 4 Science"
         {...sessionMaterials.sheetProps}
       />
       <LanguageSettingsSheet
+        defaultValue={CLASS_LANGUAGES}
         open={sheet === "language"}
         onOpenChange={(open) => setSheet(open ? "language" : null)}
       />
@@ -652,6 +602,11 @@ function ActiveSessionPage({
         open={sheet === "invite"}
         onOpenChange={(open) => setSheet(open ? "invite" : null)}
         joinUrl={JOIN_URL}
+        onGenerateNewLink={() => {}}
+        voiceSamplesEnabled={voiceSamples}
+        onVoiceSamplesEnabledChange={setVoiceSamples}
+        voiceSamplesRecorded={4}
+        voiceSamplesTotal={6}
       />
     </AppShell>
   )
@@ -665,7 +620,7 @@ function WaitingForGroupsPage() {
       sidebar={SLAI_SIDEBAR}
       title={
         <PageBreadcrumb
-          items={[{ label: "Physics" }, { label: "Period 3 — Aug 21" }]}
+          items={[{ label: "Grade 4 Science" }, { label: "Period 3 — Aug 21" }]}
         />
       }
       toolbar={
@@ -699,11 +654,13 @@ function NewSessionPage() {
         />
       }
     >
-      <div className="flex flex-1 items-center-safe justify-center overflow-y-auto p-(--shell-gap)">
+      <div className="min-h-0 flex-1 overflow-y-auto p-(--shell-gap)">
         <NewSessionWithMaterials
           classes={CLASSES.map((c) => c.name)}
-          defaultClass="Physics"
-          className="w-full max-w-lg"
+          defaultClass={CLASS_NAME}
+          defaultObjective={OBJECTIVE}
+          defaultStandardCodes={[GOAL.code]}
+          className="w-full"
         />
       </div>
     </AppShell>
@@ -729,7 +686,7 @@ export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
 /** "Summary & Q&A" off: the transcript takes the whole page. Its own toggle
  * is disabled while it's the only panel showing. */
 /** The Goals tab: each student's progress so far on every session goal (the
- * objective, each standard, WIDA), plus cultural connections and academic
+ * objective, the standard, WIDA), plus cultural connections and academic
  * language (provisional until the recording is uploaded). Group 2 shows the
  * not-checked-yet state, with a student who has no voice sample. */
 export const Goals: Story = {
@@ -745,4 +702,6 @@ export const SummaryQaOnly: Story = {
 export const WaitingForGroups: Story = {
   render: () => <WaitingForGroupsPage />,
 }
+/** Filled in for a grade 4 English-Spanish class: its objective, a grade 4
+ * standard, WIDA (automatic for English learners) and both languages. */
 export const NewSession: Story = { render: () => <NewSessionPage /> }

@@ -13,12 +13,21 @@ import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
 const RESULTS: SearchResult[] = [
   {
     id: "1",
-    className: "Physics",
-    sessionName: "Period 3",
+    className: "Grade 4 Science",
+    sessionName: "Period 3 — Aug 21",
     groupName: "Group 1",
-    speaker: "Student 2",
-    snippet: "The steeper ramp made the ball roll faster because of gravity.",
-    timestamp: "10:44 AM",
+    speaker: "Liam",
+    snippet: "Gravity pulls the ball down the ramp, so it speeds up.",
+    timestamp: "3:40 PM",
+  },
+  {
+    id: "2",
+    className: "Grade 4 Science",
+    sessionName: "Period 3 — Aug 21",
+    groupName: "Group 1",
+    speaker: "Mateo",
+    snippet: "Si subimos la rampa, la pelota va más rápido.",
+    timestamp: "3:41 PM",
   },
 ]
 

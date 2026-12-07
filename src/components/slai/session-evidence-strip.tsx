@@ -17,7 +17,7 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { InsightItem, TranscriptQuote } from "@/components/slai/insight-blocks"
 import { VerdictBadge } from "@/components/slai/verdict-badge"
-import { widaVerdict } from "@/components/slai/lib/verdict"
+import { widaLabel } from "@/components/slai/lib/verdict"
 import type { StudentSessionData } from "@/components/slai/lib/student-progress"
 
 /** "2m 10s" / "45s" — how long a student spoke. */
@@ -28,8 +28,8 @@ function formatTalkTime(seconds: number) {
 }
 
 /**
- * One session's evidence for a student. Shows what the session has: WIDA and
- * standard verdicts, talk time, a transcript quote (with a translation for
+ * One session's evidence for a student. Shows what the session has: the WIDA
+ * level and standard verdict, talk time, a transcript quote (with a translation for
  * non-English speech), a link to the recording, and the suggested follow-up
  * with a toggle to mark it done. An `absent` session is a muted card; a
  * session with no quote yet says so.
@@ -50,14 +50,9 @@ function SessionEvidenceCard({
   className?: string
 }) {
   const [done, setDone] = React.useState(Boolean(session.actionDone))
-  const wida =
-    typeof session.widaScore === "number"
-      ? (session.widaVerdictOverride ?? widaVerdict(session.widaScore))
-      : null
+  const wida = session.widaScore
   const hasVerdicts =
-    wida !== null ||
-    session.widaScore === null ||
-    session.standardVerdict !== undefined
+    wida !== undefined || session.standardVerdict !== undefined
   const hasTalkTime =
     session.participationPct !== undefined || session.talkSeconds !== undefined
   const meta = [session.dateLabel, session.groupName]
@@ -107,17 +102,23 @@ function SessionEvidenceCard({
           {hasVerdicts && (
             <>
               <div className="flex flex-wrap gap-1">
-                {wida ? (
-                  <VerdictBadge
-                    label="WIDA"
-                    verdict={wida}
-                    score={session.widaScore ?? undefined}
-                    note={session.widaNote}
-                  />
-                ) : (
-                  session.widaScore === null && (
-                    <Badge variant="outline">Native English</Badge>
-                  )
+                {/* A level, not a verdict: shown neutrally, as on the Goals cards */}
+                {typeof wida === "number" &&
+                  (session.widaVerdictOverride ? (
+                    <VerdictBadge
+                      label="WIDA"
+                      verdict={session.widaVerdictOverride}
+                      score={wida}
+                      note={session.widaNote}
+                    />
+                  ) : (
+                    <Badge variant="outline">
+                      WIDA · {wida.toFixed(1)} {widaLabel(wida)}
+                      {session.widaNote && ` (${session.widaNote})`}
+                    </Badge>
+                  ))}
+                {wida === null && (
+                  <Badge variant="outline">Native English</Badge>
                 )}
                 {session.standardVerdict && (
                   <VerdictBadge

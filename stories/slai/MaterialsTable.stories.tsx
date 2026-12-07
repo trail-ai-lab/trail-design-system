@@ -5,7 +5,7 @@ import { DeleteConfirmDialog } from "@/components/slai/delete-confirm-dialog"
 import type { CourseMaterial } from "@/components/slai/lib/course-material"
 import { MaterialsTable } from "@/components/slai/materials-table"
 import { RenameDialog } from "@/components/slai/rename-dialog"
-import { PHYSICS_MATERIALS } from "./_material-fixtures"
+import { CLASS_MATERIALS } from "./_material-fixtures"
 
 const meta: Meta<typeof MaterialsTable> = {
   title: "SLAI/MaterialsTable",
@@ -13,8 +13,8 @@ const meta: Meta<typeof MaterialsTable> = {
   tags: ["autodocs"],
   parameters: { layout: "padded" },
   args: {
-    klass: "Physics",
-    materials: PHYSICS_MATERIALS,
+    klass: "Grade 4 Science",
+    materials: CLASS_MATERIALS,
     onUpload: () => {},
     onRename: () => {},
     onTypeChange: () => {},
@@ -48,7 +48,7 @@ export const Uploading: Story = {
         progress: 60,
         addedAt: "Today",
       },
-      ...PHYSICS_MATERIALS,
+      ...CLASS_MATERIALS,
     ],
   },
 }
@@ -73,7 +73,7 @@ export const ReadOnly: Story = {
 /** Row menus report the material; the app opens the dialogs. */
 export const RowActions: Story = {
   render: function RowActionsStory(args) {
-    const [materials, setMaterials] = React.useState(PHYSICS_MATERIALS)
+    const [materials, setMaterials] = React.useState(CLASS_MATERIALS)
     const [rename, setRename] = React.useState<CourseMaterial | null>(null)
     const [remove, setRemove] = React.useState<CourseMaterial | null>(null)
     const patch = (id: string, change: Partial<CourseMaterial>) =>

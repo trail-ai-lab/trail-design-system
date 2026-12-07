@@ -13,14 +13,7 @@ const meta: Meta<typeof AddSourceForm> = {
   component: AddSourceForm,
   tags: ["autodocs"],
   parameters: { layout: "padded" },
-  args: { languageOptions: DEFAULT_LANGUAGES },
-  decorators: [
-    (Story) => (
-      <div className="w-full max-w-md">
-        <Story />
-      </div>
-    ),
-  ],
+  args: { languageOptions: DEFAULT_LANGUAGES, className: "w-full max-w-md" },
 }
 
 export default meta
@@ -65,6 +58,12 @@ export const Multiple: Story = {
   args: { multiple: true, classes: DESTINATION_CLASSES },
   play: async ({ canvasElement, userEvent }) =>
     pickFiles(canvasElement, userEvent),
+}
+
+/** At a page's full width: files on the left, their settings on the right. */
+export const FullWidth: Story = {
+  ...Multiple,
+  args: { ...Multiple.args, className: "w-full" },
 }
 
 /** Without `classes` there's no destination choice: separate recordings only. */

@@ -8,7 +8,7 @@ import type { CourseMaterial } from "@/components/slai/lib/course-material"
 import { MaterialsTable } from "@/components/slai/materials-table"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { PageSidebar } from "./_page-fixtures"
-import { PHYSICS_MATERIALS, useSimulatedUploads } from "./_material-fixtures"
+import { CLASS_MATERIALS, useSimulatedUploads } from "./_material-fixtures"
 
 /**
  * A class's course materials, opened from its "Course materials" row in the
@@ -32,17 +32,17 @@ function ClassMaterialsPage({
 
   return (
     <AppShell
-      sidebar={<PageSidebar activeMaterials="Physics" />}
+      sidebar={<PageSidebar activeMaterials="Grade 4 Science" />}
       title={
         <PageBreadcrumb
-          items={[{ label: "Physics" }, { label: "Course materials" }]}
+          items={[{ label: "Grade 4 Science" }, { label: "Course materials" }]}
         />
       }
     >
       <div className="flex-1 overflow-y-auto p-(--shell-gap)">
         <MaterialsTable
-          className="mx-auto w-full max-w-5xl"
-          klass="Physics"
+          className="w-full"
+          klass="Grade 4 Science"
           materials={library.materials}
           loading={loading}
           onUpload={() => {
@@ -60,7 +60,7 @@ function ClassMaterialsPage({
       <UploadMaterialsSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
-        klass="Physics"
+        klass="Grade 4 Science"
         uploads={library.materials.filter((m) => addedIds.includes(m.id))}
         onFilesSelected={(files) => {
           const added = library.add(files)
@@ -94,7 +94,7 @@ type Story = StoryObj
 
 /** An established class: ready, processing and failed materials. */
 export const Default: Story = {
-  render: () => <ClassMaterialsPage initial={PHYSICS_MATERIALS} />,
+  render: () => <ClassMaterialsPage initial={CLASS_MATERIALS} />,
 }
 
 /** A new class: the empty state's one action opens the upload sheet. */
@@ -104,7 +104,7 @@ export const Empty: Story = {
 
 /** The upload sheet open over the page; drop files to watch them process. */
 export const Uploading: Story = {
-  render: () => <ClassMaterialsPage initial={PHYSICS_MATERIALS} uploadOpen />,
+  render: () => <ClassMaterialsPage initial={CLASS_MATERIALS} uploadOpen />,
 }
 
 export const Loading: Story = {

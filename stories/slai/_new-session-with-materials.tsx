@@ -3,11 +3,12 @@ import * as React from "react"
 import type { CourseMaterial } from "@/components/slai/lib/course-material"
 import { NewSessionForm } from "@/components/slai/new-session-form"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
-import { PHYSICS_MATERIALS, useSimulatedUploads } from "./_material-fixtures"
+import { CLASS_MATERIALS, useSimulatedUploads } from "./_material-fixtures"
+import { CLASS_LANGUAGES, CLASS_NAME } from "./_page-fixtures"
 import { STANDARDS } from "./_standard-fixtures"
 
 const INITIAL_LIBRARY: Record<string, CourseMaterial[]> = {
-  Physics: PHYSICS_MATERIALS,
+  [CLASS_NAME]: CLASS_MATERIALS,
 }
 
 /**
@@ -18,10 +19,14 @@ const INITIAL_LIBRARY: Record<string, CourseMaterial[]> = {
 export function NewSessionWithMaterials({
   classes,
   defaultClass,
+  defaultObjective,
+  defaultStandardCodes,
   className,
 }: {
   classes: string[]
   defaultClass?: string
+  defaultObjective?: string
+  defaultStandardCodes?: string[]
   className?: string
 }) {
   // One simulated pipeline for every class; `classOf` remembers where each file went.
@@ -50,7 +55,13 @@ export function NewSessionWithMaterials({
         materials={materials}
         materialIds={materialIds}
         onMaterialIdsChange={setMaterialIds}
+        defaultObjective={defaultObjective}
         standards={STANDARDS}
+        defaultStandardCodes={defaultStandardCodes}
+        defaultStandardGrade={4}
+        singleStandard
+        widaChecks
+        defaultLanguages={CLASS_LANGUAGES}
         onUploadMaterials={(klass) => {
           setSheetIds([])
           setSheetClass(klass)

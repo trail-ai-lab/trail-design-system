@@ -2,11 +2,11 @@ import * as React from "react"
 
 import type { CourseMaterial } from "@/components/slai/lib/course-material"
 
-/** The Physics class library every materials story shows. */
-export const PHYSICS_MATERIALS: CourseMaterial[] = [
+/** The grade 4 science class library every materials story shows. */
+export const CLASS_MATERIALS: CourseMaterial[] = [
   {
     id: "syllabus",
-    name: "Physics syllabus 2026.pdf",
+    name: "Grade 4 science syllabus 2026.pdf",
     type: "syllabus",
     size: 412_000,
     status: "ready",
@@ -14,7 +14,7 @@ export const PHYSICS_MATERIALS: CourseMaterial[] = [
   },
   {
     id: "unit-3-slides",
-    name: "Unit 3 — Forces and motion.pptx",
+    name: "Unit 3 — Energy and motion.pptx",
     type: "slides",
     size: 8_400_000,
     status: "ready",
@@ -23,7 +23,7 @@ export const PHYSICS_MATERIALS: CourseMaterial[] = [
   },
   {
     id: "inclined-plane-lab",
-    name: "Inclined plane lab handout.docx",
+    name: "Ramp lab handout (English-Spanish).docx",
     type: "worksheet",
     size: 96_000,
     status: "ready",
@@ -31,8 +31,8 @@ export const PHYSICS_MATERIALS: CourseMaterial[] = [
     sessions: ["Period 1", "Period 3 — Aug 21"],
   },
   {
-    id: "newton-reading",
-    name: "Newton's laws reading.pdf",
+    id: "speed-reading",
+    name: "Speed and energy reading.pdf",
     type: "reading",
     size: 2_100_000,
     status: "processing",
@@ -134,7 +134,7 @@ export function useSimulatedUploads(initial: CourseMaterial[] = []) {
  * started from the sheet, and the handlers. Spread `sheetProps` onto the sheet.
  */
 export function useSessionMaterials(session: string) {
-  const library = useSimulatedUploads(PHYSICS_MATERIALS)
+  const library = useSimulatedUploads(CLASS_MATERIALS)
   const [addedIds, setAddedIds] = React.useState<string[]>([])
   const linkedIds = library.materials
     .filter((m) => m.sessions?.includes(session))

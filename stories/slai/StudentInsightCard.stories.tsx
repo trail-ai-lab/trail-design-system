@@ -8,7 +8,7 @@ const meta: Meta<typeof StudentInsightCard> = {
   title: "SLAI/StudentInsightCard",
   component: StudentInsightCard,
   tags: ["autodocs"],
-  args: { standardLabel: "CCSS", standardCode: "7.RP.2" },
+  args: { standardLabel: "CCSS", standardCode: "4.OA.2" },
   decorators: [
     (Story) => (
       <div className="w-full max-w-xl">
@@ -32,7 +32,7 @@ export const NeedsAttention: Story = {
 export const Met: Story = {
   args: { student: INSIGHTS[1], defaultOpen: true },
   play: async ({ canvas }) => {
-    for (const title of ["CCSS 7.RP.2", "Academic language used"]) {
+    for (const title of ["CCSS 4.OA.2", "Academic language used"]) {
       await expect(canvas.getByRole("heading", { name: title })).toBeVisible()
     }
     await expect(canvas.getByText("Next step")).toBeVisible()
@@ -47,27 +47,27 @@ export const AllGoals: Story = {
   play: async ({ canvas }) => {
     for (const title of [
       "Session objective",
-      "CCSS 7.RP.1",
-      "CCSS 7.RP.2a",
+      "CCSS 4.OA.2",
+      "CCSS 4.MD.6",
       "WIDA speaking",
       "Cultural connection",
       "Academic language used",
     ]) {
       await expect(canvas.getByRole("heading", { name: title })).toBeVisible()
     }
-    await expect(canvas.getByText(/mi abuela hace tamales/)).toBeVisible()
+    await expect(canvas.getByText(/el puesto de mi abuela/)).toBeVisible()
     await expect(
       canvas.getByText("Made a cultural connection")
     ).toBeInTheDocument()
   },
 }
 
-/** Several standards, no WIDA or cultural connection; each standard has
+/** Several standards, with no cultural connection; each standard has
  * its own verdict, reasoning and quotes. */
 export const SeveralStandards: Story = {
   args: { student: MULTI_INSIGHTS[0], defaultOpen: true },
   play: async ({ canvas }) => {
-    for (const title of ["CCSS 7.RP.1", "CCSS 7.RP.2a"]) {
+    for (const title of ["CCSS 4.OA.2", "CCSS 4.MD.6"]) {
       await expect(canvas.getByRole("heading", { name: title })).toBeVisible()
     }
   },
@@ -110,7 +110,16 @@ export const WidaCriteria: Story = {
  * and the rated criteria still show. */
 export const WidaNotScored: Story = {
   args: {
-    student: { ...MULTI_INSIGHTS[0], objective: undefined },
+    student: {
+      ...MULTI_INSIGHTS[0],
+      objective: undefined,
+      widaLevel: {
+        score: null,
+        notScoredReason: "Too few criteria rated",
+        gradeCluster: "4–5",
+        criteria: MULTI_INSIGHTS[0].widaLevel?.criteria?.slice(2),
+      },
+    },
     defaultOpen: true,
   },
   play: async ({ canvas }) => {
@@ -152,7 +161,9 @@ export const LegacyData: Story = {
   args: { student: LEGACY_INSIGHTS[0], defaultOpen: true },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("progressbar")).toBeNull()
-    await expect(canvas.getByText(/two cups for every three/)).toBeVisible()
+    await expect(
+      canvas.getByText(/two times as long on the low ramp/)
+    ).toBeVisible()
     await expect(canvas.getByText("Cultural connection")).toBeVisible()
   },
 }

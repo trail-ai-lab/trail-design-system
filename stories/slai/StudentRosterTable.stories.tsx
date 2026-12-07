@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import type { RosterVoiceprint } from "@/components/slai/lib/roster"
 import { StudentRosterTable } from "@/components/slai/student-roster-table"
-import { PHYSICS_ROSTER } from "./_roster-fixtures"
+import { CLASS_ROSTER } from "./_roster-fixtures"
 
 const meta: Meta<typeof StudentRosterTable> = {
   title: "SLAI/StudentRosterTable",
@@ -10,8 +10,8 @@ const meta: Meta<typeof StudentRosterTable> = {
   tags: ["autodocs"],
   parameters: { layout: "padded" },
   args: {
-    klass: "Physics",
-    students: PHYSICS_ROSTER,
+    klass: "Grade 4 Science",
+    students: CLASS_ROSTER,
     onAdd: () => {},
     onEdit: () => {},
     onRemove: () => {},
@@ -27,14 +27,14 @@ export const Default: Story = {}
 /** With `href`, each name links to the student's progress page. */
 export const WithProgressLinks: Story = {
   args: {
-    students: PHYSICS_ROSTER.map((s) => ({ ...s, href: `#/students/${s.id}` })),
+    students: CLASS_ROSTER.map((s) => ({ ...s, href: `#/students/${s.id}` })),
   },
 }
 
 /** Without `sessionCount`, the Sessions column is left out. */
 export const WithoutSessions: Story = {
   args: {
-    students: PHYSICS_ROSTER.map((s) => ({ ...s, sessionCount: undefined })),
+    students: CLASS_ROSTER.map((s) => ({ ...s, sessionCount: undefined })),
   },
 }
 
@@ -59,7 +59,7 @@ export const ReadOnly: Story = {
  */
 export const WithVoiceprints: Story = {
   args: {
-    students: PHYSICS_ROSTER.map((s, i) => ({
+    students: CLASS_ROSTER.map((s, i) => ({
       ...s,
       voiceprint: [
         { status: "ready", durationSeconds: 42, recordedBy: "student" },

@@ -1,25 +1,35 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { AppShell } from "@/components/slai/app-shell"
+import type { StudentProgressData } from "@/components/slai/lib/student-progress"
 import { StudentProgressView } from "@/components/slai/student-progress-view"
-import { PageSidebar } from "./_page-fixtures"
-import { MEI, MEI_EARLY, SESSION_LABELS } from "./_student-fixtures"
 import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
+import { CLASS_NAME, PageSidebar } from "./_page-fixtures"
+import { ROSA_EARLY, ROSA_PROGRESS } from "./_student-fixtures"
 
-function StudentProgressPage() {
+/**
+ * A class student's page, opened from their name on the class's Students
+ * page. It shows what the app has today; WIDA and academic language over
+ * time and follow-ups are in **SLAI/StudentProgressView**.
+ */
+function StudentProgressPage({ student }: { student: StudentProgressData }) {
   return (
     <AppShell
-      sidebar={<PageSidebar showStudents activeStudent="mei" />}
+      sidebar={<PageSidebar activeRoster={CLASS_NAME} />}
       title={
-        <PageBreadcrumb items={[{ label: "Students" }, { label: "Mei" }]} />
+        <PageBreadcrumb
+          items={[
+            { label: CLASS_NAME },
+            { label: "Students", href: "#" },
+            { label: student.name },
+          ]}
+        />
       }
     >
       <StudentProgressView
         className="min-h-0 flex-1 p-(--shell-gap)"
-        student={MEI}
-        sessionLabels={SESSION_LABELS}
+        student={student}
         standardLabel="CCSS"
-        insight="Mei's WIDA score has climbed from 2.4 to 3.4 across four sessions."
       />
     </AppShell>
   )
@@ -33,30 +43,11 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-export const Default: Story = { render: () => <StudentProgressPage /> }
+export const Default: Story = {
+  render: () => <StudentProgressPage student={ROSA_PROGRESS} />,
+}
 
-/**
- * A class student's page, opened from their name on the class's Students
- * page, before any assessment: evidence only.
- */
+/** Before any standards check: talk time and the first thing they said. */
 export const Early: Story = {
-  render: () => (
-    <AppShell
-      sidebar={<PageSidebar activeRoster="Physics" />}
-      title={
-        <PageBreadcrumb
-          items={[
-            { label: "Physics" },
-            { label: "Students", href: "#" },
-            { label: "Mei" },
-          ]}
-        />
-      }
-    >
-      <StudentProgressView
-        className="min-h-0 flex-1 p-(--shell-gap)"
-        student={MEI_EARLY}
-      />
-    </AppShell>
-  ),
+  render: () => <StudentProgressPage student={ROSA_EARLY} />,
 }

@@ -13,7 +13,7 @@ const meta: Meta<typeof AddStudentsDialog> = {
     open: true,
     onOpenChange: () => {},
     onSubmit: () => {},
-    klass: "Physics",
+    klass: "Grade 4 Science",
   },
 }
 

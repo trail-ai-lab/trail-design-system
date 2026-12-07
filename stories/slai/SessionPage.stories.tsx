@@ -2,7 +2,6 @@ import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import {
   AudioLinesIcon,
-  DownloadIcon,
   LibraryIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
@@ -23,35 +22,25 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
-import { MULTI_GOALS, MULTI_INSIGHTS, OBJECTIVE } from "./_student-fixtures"
+import { StandardPicker } from "@/components/slai/standard-picker"
+import { GOAL, OBJECTIVE, SESSION_INSIGHTS } from "./_student-fixtures"
+import { STANDARDS } from "./_standard-fixtures"
+import { ReviewTranscript, ViewLanguagePicker } from "./_review-parts"
 import { ActivityLogCard } from "@/components/slai/activity-log-card"
 import { AppShell } from "@/components/slai/app-shell"
 import { AudioPlayerCard } from "@/components/slai/audio-player-card"
 import { ALL_GROUPS, GroupSwitcher } from "@/components/slai/group-switcher"
-import {
-  ContributionPanel,
-  type ContributionSpeaker,
-} from "@/components/slai/contribution-panel"
-import {
-  TranscriptCard,
-  type TranscriptGroup,
-} from "@/components/slai/transcript-card"
-import {
-  RecordedTranscriptCard,
-  type RecordedEntry,
-} from "@/components/slai/recorded-transcript-card"
+import type { ContributionSpeaker } from "@/components/slai/contribution-panel"
+import type { RecordedEntry } from "@/components/slai/recorded-transcript-card"
 import { type ChatMessage } from "@/components/slai/session-chat"
 import { PageSidebar } from "./_page-fixtures"
+import {
+  GROUP_1_LINES,
+  GROUP_2_LINES,
+  type SessionLine,
+} from "./_session-fixtures"
 import { SummaryQaPanel } from "@/components/slai/summary-qa-panel"
 import { type SummaryVersion } from "@/components/slai/summary-card"
-import {
-  DiarizationPanel,
-  type DiarizationState,
-} from "@/components/slai/diarization-panel"
-import {
-  SpeakerForm,
-  type SpeakerCountMode,
-} from "@/components/slai/speaker-form"
 import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
 import { PanelToggle } from "@/components/patterns/panel-toggle"
 import { DeleteConfirmDialog } from "@/components/slai/delete-confirm-dialog"
@@ -59,85 +48,51 @@ import { RenameDialog } from "@/components/slai/rename-dialog"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
 
+/** The shared script's lines, each with its diarized speaker's id. */
+const toEntries = (
+  lines: SessionLine[],
+  speakers: Array<{ id: string; student?: string }>,
+  names: string[]
+): RecordedEntry[] =>
+  lines.map(({ speaker, time, ...line }) => ({
+    ...line,
+    timestamp: time,
+    speakerId: speakers[names.indexOf(speaker)].id,
+  }))
+
+const GROUP_1_SPEAKING: ContributionSpeaker[] = [
+  { id: "g1-s1", label: "Speaker 1", seconds: 520, student: "Rosa" },
+  { id: "g1-s2", label: "Speaker 2", seconds: 480, student: "Liam" },
+  { id: "g1-s3", label: "Speaker 3", seconds: 390, student: "Mateo" },
+  { id: "g1-s4", label: "Speaker 4", seconds: 63, student: "Noah" },
+]
+
+const GROUP_2_SPEAKING: ContributionSpeaker[] = [
+  { id: "g2-s1", label: "Speaker 1", seconds: 624 },
+  { id: "g2-s2", label: "Speaker 2", seconds: 503 },
+  { id: "g2-s3", label: "Speaker 3", seconds: 80 },
+]
+
 const GROUP_1 = {
   id: "group-1",
   name: "Group 1",
-  memberCount: 3,
+  memberCount: 4,
   status: "uploaded" as const,
   durationSeconds: 1453,
   speakers: [
-    { id: "g1-s1", name: "Aarav" },
-    { id: "g1-s2", name: "Mia" },
-    { id: "g1-s3", name: "Jordan" },
+    { id: "g1-s1", name: "Rosa" },
+    { id: "g1-s2", name: "Liam" },
+    { id: "g1-s3", name: "Mateo" },
+    { id: "g1-s4", name: "Noah" },
   ],
-  entries: [
-    {
-      id: "1",
-      speakerId: "g1-s2",
-      timestamp: "3:39 PM",
-      language: "English",
-      original: "Hello, hello. Okay, we're recording now.",
-    },
-    {
-      id: "2",
-      speakerId: "g1-s3",
-      timestamp: "3:40 PM",
-      language: "English",
-      original: "Gravity pulls the ball down the ramp, so it speeds up.",
-    },
-    {
-      id: "3",
-      speakerId: "g1-s1",
-      timestamp: "3:41 PM",
-      language: "Marathi",
-      original: "उताराचा कोन वाढवला तर चेंडू वेगाने जाईल.",
-      translation:
-        "If we increase the angle of the ramp, the ball will go faster.",
-    },
-    {
-      id: "4",
-      speakerId: "g1-s2",
-      timestamp: "3:43 PM",
-      language: "English",
-      original: "Let's test it with three different angles and time each run.",
-    },
-    {
-      id: "5",
-      speakerId: "g1-s1",
-      timestamp: "3:44 PM",
-      language: "Marathi",
-      original: "मी कोन मोजतो, तू वेळ नोंदव.",
-      translation: "I will measure the angle, you record the time.",
-    },
-    {
-      id: "6",
-      speakerId: "g1-s3",
-      timestamp: "3:46 PM",
-      language: "English",
-      original: "First run at fifteen degrees took about two seconds.",
-    },
-    {
-      id: "7",
-      speakerId: "g1-s2",
-      timestamp: "3:48 PM",
-      language: "English",
-      original: "At thirty degrees it was way faster, about one second.",
-    },
-    {
-      id: "8",
-      speakerId: "g1-s1",
-      timestamp: "3:49 PM",
-      language: "Marathi",
-      original: "मग कोन जितका जास्त, वेग तितका जास्त.",
-      translation: "So the steeper the angle, the greater the speed.",
-    },
-  ] as RecordedEntry[],
+  entries: toEntries(GROUP_1_LINES, GROUP_1_SPEAKING, [
+    "Rosa",
+    "Liam",
+    "Mateo",
+    "Noah",
+  ]),
   // The speaker analysis: talk time per diarized speaker, each assigned to a student.
-  speakingTime: [
-    { id: "g1-s1", label: "Speaker 1", seconds: 610, student: "Aarav" },
-    { id: "g1-s2", label: "Speaker 2", seconds: 480, student: "Mia" },
-    { id: "g1-s3", label: "Speaker 3", seconds: 363, student: "Jordan" },
-  ] as ContributionSpeaker[],
+  speakingTime: GROUP_1_SPEAKING,
   activity: [
     {
       id: "g1-a1",
@@ -151,7 +106,7 @@ const GROUP_1 = {
       icon: SlidersHorizontalIcon,
       title: "Ramp angle",
       detail: "15° → 30°",
-      time: "3:43 PM",
+      time: "3:47 PM",
       value: "2 runs",
     },
     {
@@ -159,7 +114,7 @@ const GROUP_1 = {
       icon: SlidersHorizontalIcon,
       title: "Ball mass",
       detail: "1.0 kg → 2.0 kg",
-      time: "3:47 PM",
+      time: "3:51 PM",
       value: "1 run",
     },
     {
@@ -167,19 +122,19 @@ const GROUP_1 = {
       icon: SlidersHorizontalIcon,
       title: "Ramp angle",
       detail: "30° → 45°",
-      time: "3:49 PM",
+      time: "3:53 PM",
       value: "1 run",
     },
   ],
   summary:
-    "Group 1 investigated how ramp angle affects a ball's speed on the Inclined Plane trail, running 15°, 30°, and 45° and timing each. They concluded a steeper ramp produces greater acceleration. Aarav led the reasoning in Marathi while Mia and Jordan handled timing and measurement.",
+    "Group 1 tested how the ramp's angle changes the ball's speed on the Inclined Plane activity. They measured each angle with a protractor and found the run at 15° took two times as long as the run at 30°. Rosa explained it in both Spanish and English; Mateo predicted the result in Spanish but compared the times by adding.",
   chat: [
     { id: "1", role: "user", content: "Did every student contribute?" },
     {
       id: "2",
       role: "assistant",
       content:
-        "All three spoke. Aarav contributed the most (42% of turns) and drove the reasoning; Jordan participated least (25%) but ran the timing. Consider prompting Jordan to explain the 'why' next time.",
+        "All four spoke. Rosa talked the most (36% of the time) and explained in both Spanish and English; Noah talked the least (4%), only reporting a time. Next time, ask Noah to explain what the times show.",
       grounding: "transcript",
     },
     { id: "3", role: "user", content: "How much faster was the steeper ramp?" },
@@ -187,15 +142,16 @@ const GROUP_1 = {
       id: "4",
       role: "assistant",
       content:
-        "About twice as fast: the run at thirty degrees took about one second, against two at fifteen. That matches the lab handout's prediction. Click to see where they said it.",
-      highlight: "At thirty degrees it was way faster, about one second.",
+        "The run at thirty degrees took one second and the run at fifteen took two, so fifteen took two times as long. That answers the prediction question on the lab handout. Click to see where they said it.",
+      highlight:
+        "Thirty degrees took one second, so fifteen took two times as long.",
       grounding: "transcript-curriculum",
       materials: [
         {
-          name: "Inclined plane lab handout.docx",
+          name: "Ramp lab handout (English-Spanish).docx",
           location: "p. 2",
           excerpt:
-            "Predict: doubling the ramp angle from 15° to 30° should roughly halve the time the ball takes to reach the bottom.",
+            "Predict / Predice: Will the ball take more time or less time at 30° than at 15°? ¿La pelota tardará más o menos tiempo?",
         },
       ],
     },
@@ -209,49 +165,28 @@ const GROUP_2 = {
   status: "uploaded" as const,
   durationSeconds: 1207,
   speakers: [
-    { id: "g2-s1", name: "Sam" },
-    { id: "g2-s2", name: "Priya" },
+    { id: "g2-s1", name: "Sofía" },
+    { id: "g2-s2", name: "Diego" },
   ],
-  entries: [
-    {
-      id: "1",
-      speakerId: "g2-s1",
-      timestamp: "3:42 PM",
-      language: "English",
-      original: "Should we start with the steepest ramp or the flattest?",
-    },
-    {
-      id: "2",
-      speakerId: "g2-s2",
-      timestamp: "3:45 PM",
-      language: "English",
-      original: "Flattest first, so we have a baseline to compare against.",
-    },
-    {
-      id: "3",
-      speakerId: "g2-s1",
-      timestamp: "3:48 PM",
-      language: "English",
-      original: "Baseline run took about three seconds.",
-    },
-  ] as RecordedEntry[],
-  speakingTime: [
-    { id: "g2-s1", label: "Speaker 1", seconds: 664 },
-    { id: "g2-s2", label: "Speaker 2", seconds: 543 },
-  ] as ContributionSpeaker[],
+  entries: toEntries(GROUP_2_LINES, GROUP_2_SPEAKING, [
+    "Sofía",
+    "Diego",
+    "Ms. Lee",
+  ]),
+  speakingTime: GROUP_2_SPEAKING,
   // No activity this session: the Activity tab is hidden.
   activity: [] as typeof GROUP_1.activity,
-  // Speakers not analyzed yet: the Speakers tab starts with the analysis card.
+  // Speakers not analyzed yet: the Speakers view starts with the analysis.
   speakersAnalyzed: false,
   summary:
-    "Group 2 started by establishing a flat-ramp baseline before increasing the angle, timing a three-second baseline run to compare against steeper ramps.",
+    "Group 2 chose to test the lowest ramp first so they could compare the others to it. Sofía explained why in Spanish, and Diego timed the first run at about three seconds.",
   chat: [
     { id: "1", role: "user", content: "Was Group 2 on track?" },
     {
       id: "2",
       role: "assistant",
       content:
-        "Yes — they set up a clean baseline before changing variables, which is solid experimental method. Sam led; encourage Priya to propose the next variable to test.",
+        "Yes. They tested the lowest ramp first so they had something to compare to. Sofía gave the reason in Spanish; ask Diego to predict what happens on a steeper ramp.",
       grounding: "transcript",
     },
   ] as ChatMessage[],
@@ -259,8 +194,8 @@ const GROUP_2 = {
 
 const GROUPS = [GROUP_1, GROUP_2]
 
-/** Minutes since the group's first line, as the Speakers tab shows them
- * ("2:00") — the recording's offset, where the transcript shows clock time. */
+/** The lines timed from the start of the recording ("2:00"), as the review
+ * shows them; Live shows clock time. */
 function toOffsets(entries: RecordedEntry[]): RecordedEntry[] {
   const minutes = (time?: string) => {
     const match = time?.match(/(\d+):(\d+)\s*(AM|PM)/i)
@@ -295,7 +230,7 @@ const EARLIER_SUMMARIES: Record<string, SummaryVersion[]> = {
       id: "all-v1",
       label: "Aug 21, 4:15 PM",
       summary:
-        "Both groups set up the Inclined Plane trail; Group 1 began comparing angles.",
+        "Both groups set up the Inclined Plane activity; Group 1 began comparing angles.",
     },
   ],
 }
@@ -308,14 +243,8 @@ function summaryVersions(scope: string, summary: string): SummaryVersion[] {
     : [{ id: `${scope}-latest`, label: "Aug 21, 4:41 PM", summary }, ...earlier]
 }
 
-// The raw transcript: same utterances, but the speaker is unknown.
-const TRANSCRIPT_GROUPS: TranscriptGroup[] = GROUPS.map((group) => ({
-  ...group,
-  students: group.speakers.map((speaker) => speaker.name),
-}))
-
 const ALL_SUMMARY =
-  "Both groups studied how ramp angle affects ball speed on the Inclined Plane trail. Group 1 ran three angles and concluded steeper ramps accelerate the ball more; Group 2 focused on establishing a flat baseline first. Across the class, students connected ramp angle to acceleration."
+  "Both groups studied how a ramp's angle changes a ball's speed. Group 1 measured three angles and found the ball is faster on a steeper ramp; Group 2 timed the lowest ramp first. Students explained their thinking in both English and Spanish."
 
 const ALL_CHAT: ChatMessage[] = [
   {
@@ -327,11 +256,11 @@ const ALL_CHAT: ChatMessage[] = [
     id: "2",
     role: "assistant",
     content:
-      "Group 2 moved slower and only reached the baseline, so they'd benefit from a nudge to vary the angle next session. Group 1 finished the comparison and is ready for a harder question, like predicting the time at 60° — the extension on slide 18 of Unit 3.",
+      "Group 2 only timed the lowest ramp, so they need time to try a steeper one. Group 1 finished the comparison and is ready for a harder question, like predicting the time at 60° — the extension on slide 18 of Unit 3.",
     grounding: "transcript-curriculum",
     materials: [
       {
-        name: "Unit 3 — Forces and motion.pptx",
+        name: "Unit 3 — Energy and motion.pptx",
         section: "Extension",
         location: "slide 18",
         excerpt:
@@ -343,7 +272,10 @@ const ALL_CHAT: ChatMessage[] = [
 
 const SLAI_SIDEBAR = (
   <PageSidebar
-    activeSession={{ className: "Physics", session: "Period 3 — Aug 21" }}
+    activeSession={{
+      className: "Grade 4 Science",
+      session: "Period 3 — Aug 21",
+    }}
   />
 )
 
@@ -351,8 +283,10 @@ function SessionReviewPage() {
   const [scope, setScope] = React.useState(GROUPS[0].id)
   const [audioVisible, setAudioVisible] = React.useState(false)
   const [qaVisible, setQaVisible] = React.useState(true)
+  // Sample results exist for GOAL only; another standard makes them stale.
+  const [standard, setStandard] = React.useState<string | null>(GOAL.code)
   const [dialog, setDialog] = React.useState<
-    "rename" | "delete" | "materials" | null
+    "rename" | "delete" | "delete-group" | "materials" | null
   >(null)
   // Course materials: what this session's Q&A uses; add what you forgot after class.
   const sessionMaterials = useSessionMaterials("Period 3 — Aug 21")
@@ -370,42 +304,6 @@ function SessionReviewPage() {
   const summary = isAll ? ALL_SUMMARY : (activeGroup?.summary ?? "")
   const chat = isAll ? ALL_CHAT : (activeGroup?.chat ?? [])
   const versions = summaryVersions(scope, summary)
-  // Speaker analysis per group: Group 1's is done, Group 2's hasn't run.
-  const [analysis, setAnalysis] = React.useState<
-    Record<string, DiarizationState>
-  >(() =>
-    Object.fromEntries(
-      GROUPS.map((group) => [
-        group.id,
-        "speakersAnalyzed" in group && !group.speakersAnalyzed
-          ? "idle"
-          : "ready",
-      ])
-    )
-  )
-  // Who each diarized speaker is, per group (assigned in Speaking time).
-  const [assigned, setAssigned] = React.useState<
-    Record<string, Record<string, string | undefined>>
-  >(() =>
-    Object.fromEntries(
-      GROUPS.map((group) => [
-        group.id,
-        Object.fromEntries(
-          group.speakingTime.map((speaker) => [speaker.id, speaker.student])
-        ),
-      ])
-    )
-  )
-  const [playingEntryId, setPlayingEntryId] = React.useState<string>()
-  const [speakerMode, setSpeakerMode] = React.useState<SpeakerCountMode>("auto")
-  const [speakerCount, setSpeakerCount] = React.useState(2)
-  const analyze = (groupId: string) => {
-    setAnalysis((prev) => ({ ...prev, [groupId]: "loading" }))
-    setTimeout(
-      () => setAnalysis((prev) => ({ ...prev, [groupId]: "ready" })),
-      2500
-    )
-  }
   const hasActivity = (activeGroup?.activity.length ?? 0) > 0
   // Clicking an answer opens the Transcript tab on the line it cites.
   const [tabState, setTab] = React.useState("goals")
@@ -418,9 +316,9 @@ function SessionReviewPage() {
   const highlightedEntryId =
     highlight?.scope === scope ? highlight.entryId : undefined
   const showSource = (message: ChatMessage) => {
-    const entry = TRANSCRIPT_GROUPS.find(
-      (group) => group.id === scope
-    )?.entries.find((line) => line.original === message.highlight)
+    const entry = activeGroup?.entries.find(
+      (line) => line.original === message.highlight
+    )
     if (!entry) return
     setHighlight({ scope, entryId: entry.id })
     setTab("transcript")
@@ -431,7 +329,7 @@ function SessionReviewPage() {
       sidebar={SLAI_SIDEBAR}
       title={
         <PageBreadcrumb
-          items={[{ label: "Physics" }, { label: "Period 3 — Aug 21" }]}
+          items={[{ label: "Grade 4 Science" }, { label: "Period 3 — Aug 21" }]}
         />
       }
       toolbar={
@@ -461,17 +359,14 @@ function SessionReviewPage() {
                 Audio
               </PanelToggle>
             )}
+            <ViewLanguagePicker />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" aria-label="More actions">
                   <MoreHorizontalIcon />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>
-                  <DownloadIcon />
-                  Export
-                </DropdownMenuItem>
+              <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem onSelect={() => setDialog("materials")}>
                   <LibraryIcon />
                   Course materials
@@ -481,6 +376,15 @@ function SessionReviewPage() {
                   Rename session
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                {!isAll && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setDialog("delete-group")}
+                  >
+                    <Trash2Icon />
+                    Delete group
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   variant="destructive"
                   onSelect={() => setDialog("delete")}
@@ -542,7 +446,6 @@ function SessionReviewPage() {
                   <TabsList className="w-full">
                     <TabsTrigger value="goals">Goals</TabsTrigger>
                     <TabsTrigger value="transcript">Transcript</TabsTrigger>
-                    <TabsTrigger value="speakers">Speakers</TabsTrigger>
                     {hasActivity && (
                       <TabsTrigger value="activity">Activity</TabsTrigger>
                     )}
@@ -555,80 +458,41 @@ function SessionReviewPage() {
                   >
                     <GoalsPanel
                       standardLabel="CCSS"
-                      students={MULTI_INSIGHTS}
+                      students={scope === "group-1" ? SESSION_INSIGHTS : []}
                       objective={OBJECTIVE}
-                      goals={MULTI_GOALS}
-                      checkedAt="Aug 21, 4:12 PM"
+                      goal={GOAL}
+                      stale={
+                        standard === GOAL.code
+                          ? undefined
+                          : "The session's standard changed since these results."
+                      }
+                      standardPicker={
+                        <StandardPicker
+                          aria-label="Session standard"
+                          standards={STANDARDS}
+                          value={standard}
+                          onValueChange={setStandard}
+                          noneLabel="No standard"
+                        />
+                      }
+                      checkedAt={
+                        scope === "group-1" ? "Aug 21, 4:12 PM" : undefined
+                      }
                       onCheck={() => {}}
                     />
                   </TabsContent>
                   <TabsContent value="transcript" className="min-h-0">
-                    <TranscriptCard
-                      className="h-full"
-                      title="Transcript"
-                      groups={TRANSCRIPT_GROUPS}
-                      scope={scope}
-                      status={null}
-                      translationToggle
-                      translationLanguage="English"
-                      autoScroll={false}
+                    <ReviewTranscript
+                      key={activeGroup.id}
+                      scopeLabel={scopeLabel}
+                      entries={toOffsets(activeGroup.entries)}
+                      speakers={activeGroup.speakingTime}
+                      students={activeGroup.speakers.map((s) => s.name)}
+                      defaultState={
+                        "speakersAnalyzed" in activeGroup ? "idle" : "ready"
+                      }
                       highlightedEntryId={highlightedEntryId}
                     />
-                  </TabsContent>
-                  <TabsContent
-                    value="speakers"
-                    className="flex min-h-0 flex-col"
-                  >
-                    <DiarizationPanel
-                      className="min-h-0 flex-1"
-                      state={analysis[activeGroup.id]}
-                      scopeLabel={scopeLabel}
-                      elapsedSeconds={2}
-                      form={
-                        <SpeakerForm
-                          value={speakerMode}
-                          onValueChange={setSpeakerMode}
-                          speakerCount={speakerCount}
-                          onSpeakerCountChange={setSpeakerCount}
-                          analyzed={analysis[activeGroup.id] === "ready"}
-                          onAnalyze={() => analyze(activeGroup.id)}
-                        />
-                      }
-                    >
-                      <ContributionPanel
-                        variant="embedded"
-                        speakers={activeGroup.speakingTime.map((speaker) => ({
-                          ...speaker,
-                          student: assigned[activeGroup.id]?.[speaker.id],
-                        }))}
-                        students={activeGroup.speakers.map((s) => s.name)}
-                        onAssign={(speakerId, student) =>
-                          setAssigned((prev) => ({
-                            ...prev,
-                            [activeGroup.id]: {
-                              ...prev[activeGroup.id],
-                              [speakerId]: student,
-                            },
-                          }))
-                        }
-                      />
-                      <RecordedTranscriptCard
-                        variant="embedded"
-                        // Names come from Speaking time, so no popover here.
-                        manageSpeakers={false}
-                        speakers={activeGroup.speakingTime.map((speaker) => ({
-                          id: speaker.id,
-                          name: assigned[activeGroup.id]?.[speaker.id] ?? "",
-                        }))}
-                        entries={toOffsets(activeGroup.entries)}
-                        playingEntryId={playingEntryId}
-                        onPlayEntry={(entry) =>
-                          setPlayingEntryId((id) =>
-                            id === entry.id ? undefined : entry.id
-                          )
-                        }
-                      />
-                    </DiarizationPanel>
                   </TabsContent>
                   {hasActivity && (
                     <TabsContent value="activity" className="min-h-0">
@@ -648,7 +512,7 @@ function SessionReviewPage() {
       <UploadMaterialsSheet
         open={dialog === "materials"}
         onOpenChange={(open) => !open && setDialog(null)}
-        klass="Physics"
+        klass="Grade 4 Science"
         {...sessionMaterials.sheetProps}
       />
       <RenameDialog
@@ -657,6 +521,13 @@ function SessionReviewPage() {
         title="Rename session"
         currentName={"Period 3 — Aug 21"}
         onSubmit={() => setDialog(null)}
+      />
+      <DeleteConfirmDialog
+        open={dialog === "delete-group"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        itemKind="group"
+        itemName={scopeLabel}
+        onConfirm={() => setDialog(null)}
       />
       <DeleteConfirmDialog
         open={dialog === "delete"}

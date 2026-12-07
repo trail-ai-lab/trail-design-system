@@ -13,11 +13,78 @@ import {
   type UnlinkedName,
 } from "@/components/slai/names-to-link-card"
 import { StudentRosterTable } from "@/components/slai/student-roster-table"
+import {
+  VoiceprintRecordDialog,
+  type VoiceprintRecordStatus,
+} from "@/components/slai/voiceprint-record-dialog"
 import { PageSidebar } from "./_page-fixtures"
-import { PHYSICS_ROSTER, UNLINKED_NAMES } from "./_roster-fixtures"
+import { CLASS_ROSTER, UNLINKED_NAMES } from "./_roster-fixtures"
 
 const byName = (a: RosterTableStudent, b: RosterTableStudent) =>
   a.name.localeCompare(b.name)
+
+/** A silent clip, so a voiceprint's player has something to play. */
+async function silentClip(seconds: number) {
+  const rate = 8000
+  const size = rate * seconds
+  const view = new DataView(new ArrayBuffer(44))
+  const text = (at: number, value: string) =>
+    [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+  text(0, "RIFF")
+  view.setUint32(4, 36 + size, true)
+  text(8, "WAVEfmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate, true)
+  view.setUint16(32, 1, true)
+  view.setUint16(34, 8, true)
+  text(36, "data")
+  view.setUint32(40, size, true)
+  const samples = new Uint8Array(size).fill(128)
+  return URL.createObjectURL(
+    new Blob([view.buffer, samples], { type: "audio/wav" })
+  )
+}
+
+/** Records a voiceprint against a simulated clock (five times real speed). */
+function SimulatedVoiceprintRecorder({
+  studentName,
+  onClose,
+  onSave,
+}: {
+  studentName: string
+  onClose: () => void
+  onSave: (seconds: number) => void
+}) {
+  const [status, setStatus] = React.useState<VoiceprintRecordStatus>("idle")
+  const [seconds, setSeconds] = React.useState(0)
+  React.useEffect(() => {
+    if (status !== "recording") return
+    const id = setInterval(() => setSeconds((s) => Math.min(s + 1, 60)), 200)
+    return () => clearInterval(id)
+  }, [status])
+  return (
+    <VoiceprintRecordDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      studentName={studentName}
+      status={status === "recording" && seconds >= 60 ? "recorded" : status}
+      seconds={seconds}
+      onStart={() => {
+        setSeconds(0)
+        setStatus("recording")
+      }}
+      onStop={() => setStatus("recorded")}
+      onRetake={() => {
+        setSeconds(0)
+        setStatus("idle")
+      }}
+      onSave={() => onSave(seconds)}
+    />
+  )
+}
 
 /**
  * A class's roster, opened from its "Students" row in the sidebar. Teachers
@@ -46,18 +113,31 @@ function ClassStudentsPage({
   const [deleting, setDeleting] = React.useState<RosterTableStudent | null>(
     null
   )
+  const [recording, setRecording] = React.useState<RosterTableStudent | null>(
+    null
+  )
+  const [erasing, setErasing] = React.useState<RosterTableStudent | null>(null)
+  const setVoiceprint = (
+    id: string | undefined,
+    voiceprint: RosterTableStudent["voiceprint"]
+  ) =>
+    setStudents((list) =>
+      list.map((s) => (s.id === id ? { ...s, voiceprint } : s))
+    )
   const dropName = (name: string) =>
     setNames((list) => list.filter((n) => n.name !== name))
 
   return (
     <AppShell
-      sidebar={<PageSidebar activeRoster="Physics" />}
+      sidebar={<PageSidebar activeRoster="Grade 4 Science" />}
       title={
-        <PageBreadcrumb items={[{ label: "Physics" }, { label: "Students" }]} />
+        <PageBreadcrumb
+          items={[{ label: "Grade 4 Science" }, { label: "Students" }]}
+        />
       }
     >
       <div className="flex-1 overflow-y-auto p-(--shell-gap)">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-(--shell-gap)">
+        <div className="flex w-full flex-col gap-(--shell-gap)">
           {names.length > 0 && !loading && (
             <NamesToLinkCard
               names={names}
@@ -83,20 +163,46 @@ function ClassStudentsPage({
             />
           )}
           <StudentRosterTable
-            klass="Physics"
+            klass="Grade 4 Science"
             students={students}
             loading={loading}
             onAdd={() => setAdding(true)}
             onEdit={setEditing}
             onRemove={setRemoving}
             onDelete={setDeleting}
+            onAddVoiceprint={setRecording}
+            onDeleteVoiceprint={setErasing}
+            getVoiceprintAudioUrl={(student) =>
+              silentClip(student.voiceprint?.durationSeconds ?? 30)
+            }
           />
         </div>
       </div>
+      {recording && (
+        <SimulatedVoiceprintRecorder
+          studentName={recording.name}
+          onClose={() => setRecording(null)}
+          onSave={(durationSeconds) => {
+            setVoiceprint(recording.id, { status: "ready", durationSeconds })
+            setRecording(null)
+          }}
+        />
+      )}
+      <DeleteConfirmDialog
+        open={erasing !== null}
+        onOpenChange={(open) => !open && setErasing(null)}
+        itemKind="voiceprint"
+        itemName={erasing?.name ?? ""}
+        description={`${erasing?.name ?? ""}'s voice recording and voiceprint will be permanently deleted. This cannot be undone.`}
+        onConfirm={() => {
+          setVoiceprint(erasing?.id, undefined)
+          setErasing(null)
+        }}
+      />
       <AddStudentsDialog
         open={adding}
         onOpenChange={setAdding}
-        klass="Physics"
+        klass="Grade 4 Science"
         onSubmit={(rows) => {
           const taken = new Set(students.map((s) => s.name.toLowerCase()))
           const added = rows
@@ -128,7 +234,7 @@ function ClassStudentsPage({
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
         title="Remove from class"
-        description={`${removing?.name ?? ""} will be removed from Physics. Their record and other classes are kept.`}
+        description={`${removing?.name ?? ""} will be removed from Grade 4 Science. Their record and other classes are kept.`}
         confirmLabel="Remove"
         onConfirm={() => {
           setStudents((list) => list.filter((s) => s.id !== removing?.id))
@@ -162,7 +268,7 @@ type Story = StoryObj
 export const Default: Story = {
   render: () => (
     <ClassStudentsPage
-      initialStudents={PHYSICS_ROSTER}
+      initialStudents={CLASS_ROSTER}
       initialNames={UNLINKED_NAMES}
     />
   ),
@@ -170,7 +276,7 @@ export const Default: Story = {
 
 /** Every name links to a student: only the roster shows. */
 export const AllLinked: Story = {
-  render: () => <ClassStudentsPage initialStudents={PHYSICS_ROSTER} />,
+  render: () => <ClassStudentsPage initialStudents={CLASS_ROSTER} />,
 }
 
 /** A new class: the empty state's one action opens Add students. */

@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, screen, userEvent } from "storybook/test"
 
 import { EditStudentDialog } from "@/components/slai/edit-student-dialog"
-import { PHYSICS_ROSTER } from "./_roster-fixtures"
+import { CLASS_ROSTER } from "./_roster-fixtures"
 
-const MEI = PHYSICS_ROSTER.find((s) => s.id === "mei")!
+const DIEGO = CLASS_ROSTER.find((s) => s.id === "diego")!
 
 const meta: Meta<typeof EditStudentDialog> = {
   title: "SLAI/EditStudentDialog",
@@ -14,7 +14,7 @@ const meta: Meta<typeof EditStudentDialog> = {
     open: true,
     onOpenChange: () => {},
     onSubmit: fn(),
-    student: MEI,
+    student: DIEGO,
   },
 }
 
@@ -28,14 +28,14 @@ export const Default: Story = {
     await expect(screen.getByRole("radio", { name: "Not set" })).toBeChecked()
     await userEvent.click(screen.getByRole("button", { name: "Save" }))
     await expect(args.onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ grade: "3", englishLearner: null })
+      expect.objectContaining({ grade: "4", englishLearner: null })
     )
   },
 }
 
 /** An English learner: the one case that gets a WIDA level. */
 export const EnglishLearner: Story = {
-  args: { student: { ...MEI, isNativeEnglish: false } },
+  args: { student: { ...DIEGO, isNativeEnglish: false } },
   play: async ({ args }) => {
     await expect(
       screen.getByRole("radio", { name: "English learner" })
@@ -52,17 +52,17 @@ export const EnglishLearner: Story = {
 
 /** A native English speaker with no other spellings. */
 export const NativeEnglish: Story = {
-  args: { student: PHYSICS_ROSTER.find((s) => s.id === "liam")! },
+  args: { student: CLASS_ROSTER.find((s) => s.id === "liam")! },
 }
 
 /** No grade yet; Kindergarten to Grade 12 to pick from. */
 export const NoGrade: Story = {
-  args: { student: { ...MEI, grade: undefined } },
+  args: { student: { ...DIEGO, grade: undefined } },
 }
 
 /** A grade saved another way stays in the list as it is. */
 export const OtherGrade: Story = {
-  args: { student: { ...MEI, grade: "Grade 7" } },
+  args: { student: { ...DIEGO, grade: "Grade 7" } },
   play: async () => {
     await expect(
       screen.getByRole("combobox", { name: /Grade/ })
