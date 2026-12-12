@@ -34,6 +34,19 @@ export interface StandardOption {
   text: string
   /** "a", "b"… for a lettered part, shown indented under its standard */
   part?: string | null
+  /** The standard set it belongs to, a `StandardFramework.id` such as
+   * "ccss-math" or "ngss". Lets one list mix sets */
+  framework?: string
+}
+
+/** A standard set a session can be checked against, e.g. CCSS or NGSS */
+export interface StandardFramework {
+  /** Matches `StandardOption.framework`, e.g. "ccss-math" */
+  id: string
+  /** The short name shown on badges and in labels, e.g. "CCSS" */
+  label: string
+  /** e.g. "Common Core math, grades 4–8" */
+  description?: string
 }
 
 /**

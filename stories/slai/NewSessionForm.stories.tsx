@@ -3,7 +3,11 @@ import { expect, fn, screen } from "storybook/test"
 
 import { NewSessionForm } from "@/components/slai/new-session-form"
 import { CLASS_MATERIALS } from "./_material-fixtures"
-import { STANDARDS } from "./_standard-fixtures"
+import {
+  FRAMEWORK_STANDARDS,
+  STANDARD_FRAMEWORKS,
+  STANDARDS,
+} from "./_standard-fixtures"
 import { NewSessionWithMaterials } from "./_new-session-with-materials"
 
 const CLASSES = [
@@ -147,6 +151,13 @@ export const StandardsChosen: Story = {
           "Students compare two fractions and explain which is greater.",
         standardCodes: ["4.NF.2", "4.NF.1"],
         standardCode: "4.NF.2",
+        // Without `goalSwitches`, derived from what was given
+        assessment: {
+          enabled: true,
+          objective: true,
+          frameworks: ["standards"],
+          wida: false,
+        },
       })
     )
   },
@@ -204,4 +215,120 @@ export const LegacySingleStandard: Story = {
 
 export const StandardsLoading: Story = {
   args: { defaultClass: "Grade 4 Math", standards: [], standardsLoading: true },
+}
+
+/**
+ * With `goalSwitches`, the teacher picks which goals this session's talk is
+ * checked against. Everything is off by default: turn on "Check students'
+ * talk", then each goal. Only goals switched on are sent.
+ */
+export const GoalSwitches: Story = {
+  args: {
+    defaultClass: "Grade 4 Math",
+    goalSwitches: true,
+    widaChecks: true,
+    standards: FRAMEWORK_STANDARDS,
+    standardFrameworks: STANDARD_FRAMEWORKS,
+    defaultStandardGrade: 4,
+    defaultObjective:
+      "Students compare two fractions and explain which is greater.",
+  },
+  play: async ({ canvas, args, userEvent, step }) => {
+    const start = canvas.getByRole("button", { name: "Start session" })
+    await step("Off: nothing is checked", async () => {
+      await expect(
+        canvas.queryByRole("switch", { name: "Session objective" })
+      ).toBeNull()
+      await userEvent.click(start)
+      await expect(args.onStartSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          objective: "",
+          standardCodes: [],
+          standardCode: null,
+          assessment: {
+            enabled: false,
+            objective: false,
+            frameworks: [],
+            wida: false,
+          },
+        })
+      )
+    })
+    await step("Objective on: only the objective is sent", async () => {
+      await userEvent.click(
+        canvas.getByRole("switch", { name: "Check students' talk" })
+      )
+      await expect(
+        canvas.getByRole("switch", { name: "CCSS standards" })
+      ).not.toBeChecked()
+      await expect(
+        canvas.getByRole("switch", { name: "NGSS standards" })
+      ).toBeVisible()
+      await userEvent.click(
+        canvas.getByRole("switch", { name: "Session objective" })
+      )
+      await expect(
+        canvas.getByRole("textbox", { name: "Session objective" })
+      ).toBeVisible()
+      await userEvent.click(start)
+      await expect(args.onStartSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          objective:
+            "Students compare two fractions and explain which is greater.",
+          standardCodes: [],
+          assessment: {
+            enabled: true,
+            objective: true,
+            frameworks: [],
+            wida: false,
+          },
+        })
+      )
+    })
+  },
+}
+
+/** Every goal switched on (`defaultAssessment`), with standards from both
+ * sets picked. Turning a set off keeps its picks for when it's back on, but
+ * leaves them out of the session. */
+export const GoalSwitchesOn: Story = {
+  args: {
+    ...GoalSwitches.args,
+    defaultAssessment: {
+      enabled: true,
+      objective: true,
+      frameworks: ["ccss-math", "ngss"],
+      wida: true,
+    },
+    defaultStandardCodes: ["4.NF.2", "HS-LS1-5", "4.NF.1"],
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    const ngss = canvas.getByRole("switch", { name: "NGSS standards" })
+    await expect(
+      canvas.getByRole("button", { name: "Remove NGSS HS-LS1-5" })
+    ).toBeVisible()
+    await userEvent.click(ngss)
+    await expect(
+      canvas.queryByRole("button", { name: "Remove NGSS HS-LS1-5" })
+    ).toBeNull()
+    await userEvent.click(canvas.getByRole("button", { name: "Start session" }))
+    await expect(args.onStartSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        objective:
+          "Students compare two fractions and explain which is greater.",
+        standardCodes: ["4.NF.2", "4.NF.1"],
+        standardCode: "4.NF.2",
+        assessment: {
+          enabled: true,
+          objective: true,
+          frameworks: ["ccss-math"],
+          wida: true,
+        },
+      })
+    )
+    await userEvent.click(ngss)
+    await expect(
+      canvas.getByRole("button", { name: "Remove NGSS HS-LS1-5" })
+    ).toBeVisible()
+  },
 }

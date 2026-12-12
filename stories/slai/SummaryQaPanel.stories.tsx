@@ -38,6 +38,7 @@ const meta: Meta<typeof SummaryQaPanel> = {
 export default meta
 type Story = StoryObj<typeof SummaryQaPanel>
 
-export const SummaryTab: Story = {}
+/** Q&A is the first tab and opens by default. */
+export const QaTab: Story = {}
 
-export const QaTab: Story = { args: { defaultValue: "qa" } }
+export const SummaryTab: Story = { args: { defaultValue: "summary" } }

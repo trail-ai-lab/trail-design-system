@@ -18,6 +18,7 @@ import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -76,7 +77,8 @@ export interface SummaryPhase {
  * `versions` (newest first) adds a history menu: picking an earlier version
  * shows it with a way back to the latest. In a live session, Summarize
  * covers the whole session and, once there is a check-in (`lastCheckIn`),
- * `onSummarizeSinceCheckIn` adds a button for what was said since then; a
+ * `onSummarizeSinceCheckIn` adds a button beside it for what was said since
+ * then; a
  * badge says which one is shown (`range`, with `since` for the check-in time).
  * Checking in itself happens on `TranscriptCard`.
  */
@@ -154,6 +156,8 @@ function SummaryCard({
         ? `Since ${since}`
         : undefined
 
+  const canSummarizeSince = Boolean(onSummarizeSinceCheckIn && lastCheckIn)
+
   const isEmpty =
     !loading && !shownSummary && !earlier && earlierPhases.length === 0
 
@@ -164,7 +168,10 @@ function SummaryCard({
     >
       <CardHeader>
         <CardTitle>Summary</CardTitle>
-        <CardAction className="flex items-center gap-2">
+        {canSummarizeSince && noNewLines && (
+          <CardDescription>Nothing new since {lastCheckIn}</CardDescription>
+        )}
+        <CardAction className="flex flex-wrap items-center justify-end gap-2">
           {versions.length > 1 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -218,6 +225,17 @@ function SummaryCard({
             <RefreshCwIcon data-icon="inline-start" />
             Summarize
           </Button>
+          {canSummarizeSince && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onSummarizeSinceCheckIn}
+              disabled={loading || noNewLines}
+            >
+              <RefreshCwIcon data-icon="inline-start" />
+              Summarize since {lastCheckIn}
+            </Button>
+          )}
           {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
         </CardAction>
       </CardHeader>
@@ -335,24 +353,6 @@ function SummaryCard({
             )}
             {checkingIn ? "Checking in…" : "Check in & summarize"}
           </Button>
-        </CardFooter>
-      )}
-      {onSummarizeSinceCheckIn && lastCheckIn && (
-        <CardFooter className="flex-wrap gap-x-3 gap-y-1">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onSummarizeSinceCheckIn}
-            disabled={loading || noNewLines}
-          >
-            <RefreshCwIcon data-icon="inline-start" />
-            Summarize since {lastCheckIn}
-          </Button>
-          {noNewLines && (
-            <span className="text-xs text-muted-foreground">
-              Nothing new since {lastCheckIn}
-            </span>
-          )}
         </CardFooter>
       )}
     </Card>

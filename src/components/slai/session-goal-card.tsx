@@ -43,8 +43,9 @@ function tally(counts: GoalCounts, subject: string) {
 
 /** How the session's English learners did on WIDA, for the goal card. */
 export interface SessionGoalWida {
-  /** English learners with a WIDA level */
-  scored: number
+  /** English learners with a WIDA level; omit before any results to list
+   * WIDA as a goal without a tally */
+  scored?: number
   /** Their mean level, e.g. 3.1 */
   average?: number
 }
@@ -190,13 +191,15 @@ function SessionGoalCard({
               label="WIDA speaking"
               text="English language development, levels 1 (Entering) to 6 (Reaching)."
               outcome={
-                wida.scored === 0
-                  ? "No English learners scored."
-                  : `${wida.scored} English ${wida.scored === 1 ? "learner" : "learners"} scored${
-                      wida.average !== undefined
-                        ? `, average level ${wida.average.toFixed(1)} (${widaLabel(wida.average)})`
-                        : ""
-                    }.`
+                wida.scored === undefined
+                  ? undefined
+                  : wida.scored === 0
+                    ? "No English learners scored."
+                    : `${wida.scored} English ${wida.scored === 1 ? "learner" : "learners"} scored${
+                        wida.average !== undefined
+                          ? `, average level ${wida.average.toFixed(1)} (${widaLabel(wida.average)})`
+                          : ""
+                      }.`
               }
             />
           )}

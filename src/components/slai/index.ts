@@ -26,8 +26,17 @@ export { LanguageSettingsSheet } from "./language-settings-sheet"
 export type { LanguageOption, LanguageOptions } from "./lib/language-option"
 export { NewSessionForm } from "./new-session-form"
 export {
+  SessionGoalsFields,
+  sessionGoalsResult,
+  type SessionAssessmentValue,
+  type SessionGoalsResult,
+  type SessionGoalsValue,
+} from "./session-goals-fields"
+export { SessionGoalsDialog } from "./session-goals-dialog"
+export {
   StandardMultiPicker,
   StandardPicker,
+  type StandardFramework,
   type StandardOption,
 } from "./standard-picker"
 export { RecordingControl, type RecordingState } from "./recording-control"

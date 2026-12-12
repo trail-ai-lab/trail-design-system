@@ -22,9 +22,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
-import { StandardPicker } from "@/components/slai/standard-picker"
-import { GOAL, OBJECTIVE, SESSION_INSIGHTS } from "./_student-fixtures"
-import { STANDARDS } from "./_standard-fixtures"
+import { SESSION_INSIGHTS } from "./_student-fixtures"
+import { useEditableGoals } from "./_editable-goals"
 import { ReviewTranscript, ViewLanguagePicker } from "./_review-parts"
 import { ActivityLogCard } from "@/components/slai/activity-log-card"
 import { AppShell } from "@/components/slai/app-shell"
@@ -284,7 +283,9 @@ function SessionReviewPage() {
   const [audioVisible, setAudioVisible] = React.useState(false)
   const [qaVisible, setQaVisible] = React.useState(true)
   // Sample results exist for GOAL only; another standard makes them stale.
-  const [standard, setStandard] = React.useState<string | null>(GOAL.code)
+  // The session's goals, editable after class from the Goals tab; editing
+  // them makes the results stale until the students are checked again.
+  const goals = useEditableGoals()
   const [dialog, setDialog] = React.useState<
     "rename" | "delete" | "delete-group" | "materials" | null
   >(null)
@@ -457,29 +458,13 @@ function SessionReviewPage() {
                     className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1"
                   >
                     <GoalsPanel
-                      standardLabel="CCSS"
                       students={scope === "group-1" ? SESSION_INSIGHTS : []}
-                      objective={OBJECTIVE}
-                      goal={GOAL}
-                      stale={
-                        standard === GOAL.code
-                          ? undefined
-                          : "The session's standard changed since these results."
-                      }
-                      standardPicker={
-                        <StandardPicker
-                          aria-label="Session standard"
-                          standards={STANDARDS}
-                          value={standard}
-                          onValueChange={setStandard}
-                          noneLabel="No standard"
-                        />
-                      }
                       checkedAt={
                         scope === "group-1" ? "Aug 21, 4:12 PM" : undefined
                       }
-                      onCheck={() => {}}
+                      {...goals.panel}
                     />
+                    {goals.dialog}
                   </TabsContent>
                   <TabsContent value="transcript" className="min-h-0">
                     <ReviewTranscript

@@ -1,4 +1,7 @@
-import type { StandardOption } from "@/components/slai/standard-picker"
+import type {
+  StandardFramework,
+  StandardOption,
+} from "@/components/slai/standard-picker"
 
 /** Common Core math standards for grades 4 to 8, the grades SLAI offers: all of
  * grade 4 (the sample class) and a few from each other grade. */
@@ -349,5 +352,63 @@ export const STANDARDS: StandardOption[] = [
     domainCode: "F",
     domain: "Functions",
     text: "Understand that a function is a rule that assigns to each input exactly one output. The graph of a function is the set of ordered pairs consisting of an input and the corresponding output.",
+  },
+]
+
+/** A few high school life science standards (NGSS), paraphrased, for forms
+ * that mix standard sets. Shown under grade 9. */
+export const NGSS_STANDARDS: StandardOption[] = [
+  {
+    code: "HS-LS1-2",
+    grade: 9,
+    domainCode: "LS1",
+    domain: "From Molecules to Organisms: Structures and Processes",
+    text: "Use a model to show how body systems work together to keep an organism alive.",
+    framework: "ngss",
+  },
+  {
+    code: "HS-LS1-5",
+    grade: 9,
+    domainCode: "LS1",
+    domain: "From Molecules to Organisms: Structures and Processes",
+    text: "Use a model to show how photosynthesis stores energy.",
+    framework: "ngss",
+  },
+  {
+    code: "HS-LS1-6",
+    grade: 9,
+    domainCode: "LS1",
+    domain: "From Molecules to Organisms: Structures and Processes",
+    text: "Explain how sugars from photosynthesis are built into other molecules an organism needs.",
+    framework: "ngss",
+  },
+  {
+    code: "HS-LS1-7",
+    grade: 9,
+    domainCode: "LS1",
+    domain: "From Molecules to Organisms: Structures and Processes",
+    text: "Use a model to show how cellular respiration releases the energy stored in food.",
+    framework: "ngss",
+  },
+]
+
+/** Both sets in one list, each standard tagged with its `framework`, the
+ * way an app passes them to `NewSessionForm` with `standardFrameworks` */
+export const FRAMEWORK_STANDARDS: StandardOption[] = [
+  ...STANDARDS.map((s) => ({ ...s, framework: "ccss-math" })),
+  ...NGSS_STANDARDS,
+]
+
+/** The standard sets a session can be checked against */
+export const STANDARD_FRAMEWORKS: StandardFramework[] = [
+  {
+    id: "ccss-math",
+    label: "CCSS",
+    description: "Common Core math, grades 4–8",
+  },
+  {
+    id: "ngss",
+    label: "NGSS",
+    description: "Next Generation Science Standards, high school",
   },
 ]

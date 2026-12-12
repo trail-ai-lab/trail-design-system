@@ -1,13 +1,9 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, within } from "storybook/test"
+import { expect, waitFor, within } from "storybook/test"
 
 import { GoalsPanel } from "@/components/slai/goals-panel"
-import {
-  StandardMultiPicker,
-  StandardPicker,
-} from "@/components/slai/standard-picker"
-import { STANDARDS } from "./_standard-fixtures"
+import { useEditableGoals } from "./_editable-goals"
 import {
   GOAL,
   INSIGHTS,
@@ -39,20 +35,88 @@ type Story = StoryObj<typeof GoalsPanel>
 /** Students below the bar are listed first, and the first card starts open. */
 export const Default: Story = {}
 
-/** In Session review: the standard can be changed here, and the results can
- * be checked again. */
-export const WithStandardPicker: Story = {
-  args: {
-    standardPicker: (
-      <StandardPicker
-        aria-label="Session standard"
-        standards={STANDARDS}
-        value={GOAL.code}
-        noneLabel="No standard"
+function EditableGoalsDemo() {
+  const goals = useEditableGoals()
+  return (
+    <>
+      <GoalsPanel
+        students={goals.checksOff ? [] : INSIGHTS}
+        checkedAt="Nov 25, 2:14 PM"
+        {...goals.panel}
       />
-    ),
-    checkedAt: "Nov 25, 2:14 PM",
+      {goals.dialog}
+    </>
+  )
+}
+
+/**
+ * The class overview is on top. The edit button on "Session goals" opens
+ * `SessionGoalsDialog`, the new session form's goal switches: change the
+ * objective, the CCSS or NGSS standards, or WIDA, during or after class.
+ * The results then say the goals changed, and "Check again" re-checks the
+ * students against the new goals.
+ */
+export const EditableGoals: Story = {
+  render: () => <EditableGoalsDemo />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const sections = [
+      ...canvasElement.querySelectorAll('[data-slot="section-label"]'),
+    ].map((el) => el.textContent)
+    await expect(sections[0]).toBe("Class overview")
+    await step("Edit: switch the objective off", async () => {
+      await userEvent.click(
+        canvas.getByRole("button", { name: "Edit session goals" })
+      )
+      const dialog = within(canvasElement.ownerDocument.body).getByRole(
+        "dialog"
+      )
+      await userEvent.click(
+        within(dialog).getByRole("switch", { name: "Session objective" })
+      )
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Save" })
+      )
+    })
+    await expect(
+      canvas.getByText("The session's goals changed since these results.")
+    ).toBeVisible()
+    await expect(canvas.queryByText(OBJECTIVE)).toBeNull()
+    await step("Check again", async () => {
+      // Once the dialog has closed, the page is in the accessibility tree again
+      const checkAgain = await waitFor(() =>
+        canvas.getByRole("button", { name: "Check again" })
+      )
+      await userEvent.click(checkAgain)
+    })
+    await expect(
+      canvas.queryByText("The session's goals changed since these results.")
+    ).toBeNull()
+  },
+}
+
+/** Before the first check, the goals still show and can be edited. */
+export const EditableGoalsNotChecked: Story = {
+  args: {
+    students: [],
+    objective: OBJECTIVE,
+    goals: MULTI_GOALS,
+    widaChecks: true,
+    onEditGoals: () => {},
     onCheck: () => {},
+  },
+}
+
+/** No goals yet: the edit button sets them. */
+export const NoGoals: Story = {
+  args: {
+    students: [],
+    goal: undefined,
+    onEditGoals: () => {},
+    blocked: {
+      title: "No goals yet",
+      description:
+        "Choose what this session checks students against to see each student's results.",
+    },
   },
 }
 
@@ -69,18 +133,12 @@ export const SeveralStandards: Story = {
     objective: OBJECTIVE,
     goals: MULTI_GOALS,
     students: MULTI_INSIGHTS,
-    standardPicker: (
-      <StandardMultiPicker
-        aria-label="Session standards"
-        standards={STANDARDS}
-        defaultValue={MULTI_GOALS.map((g) => g.code)}
-      />
-    ),
+    onEditGoals: () => {},
     checkedAt: "Nov 25, 2:14 PM",
     onCheck: () => {},
   },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByText("Session standards")).toBeVisible()
+    await expect(canvas.getByText("Session goals")).toBeVisible()
     await expect(canvas.getByText(OBJECTIVE)).toBeVisible()
     await expect(
       canvas.getByRole("columnheader", { name: "CCSS 4.MD.6" })

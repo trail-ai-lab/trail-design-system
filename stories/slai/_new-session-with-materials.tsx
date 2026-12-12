@@ -1,32 +1,42 @@
 import * as React from "react"
 
 import type { CourseMaterial } from "@/components/slai/lib/course-material"
-import { NewSessionForm } from "@/components/slai/new-session-form"
+import {
+  NewSessionForm,
+  type SessionAssessmentValue,
+} from "@/components/slai/new-session-form"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { CLASS_MATERIALS, useSimulatedUploads } from "./_material-fixtures"
 import { CLASS_LANGUAGES, CLASS_NAME } from "./_page-fixtures"
-import { STANDARDS } from "./_standard-fixtures"
+import { FRAMEWORK_STANDARDS, STANDARD_FRAMEWORKS } from "./_standard-fixtures"
 
 const INITIAL_LIBRARY: Record<string, CourseMaterial[]> = {
   [CLASS_NAME]: CLASS_MATERIALS,
 }
 
 /**
- * `NewSessionForm` wired to `UploadMaterialsSheet` the way an app would:
- * Upload opens the sheet for the picked class, new files join that class's
- * library and are pre-selected for the session being created.
+ * `NewSessionForm` as SLAI shows it: goal switches (off until the teacher
+ * turns on "Check students' talk"), CCSS and NGSS standards each under
+ * their own switch, WIDA levels, and `UploadMaterialsSheet` wired the way
+ * an app would: Upload opens the sheet for the picked class, new files join
+ * that class's library and are pre-selected for the session being created.
  */
 export function NewSessionWithMaterials({
   classes,
   defaultClass,
   defaultObjective,
   defaultStandardCodes,
+  defaultAssessment,
+  defaultStandardGrade = 4,
   className,
 }: {
   classes: string[]
   defaultClass?: string
   defaultObjective?: string
   defaultStandardCodes?: string[]
+  /** Which goals start switched on; all off by default, as in SLAI */
+  defaultAssessment?: Partial<SessionAssessmentValue>
+  defaultStandardGrade?: number
   className?: string
 }) {
   // One simulated pipeline for every class; `classOf` remembers where each file went.
@@ -56,10 +66,12 @@ export function NewSessionWithMaterials({
         materialIds={materialIds}
         onMaterialIdsChange={setMaterialIds}
         defaultObjective={defaultObjective}
-        standards={STANDARDS}
+        goalSwitches
+        defaultAssessment={defaultAssessment}
+        standards={FRAMEWORK_STANDARDS}
+        standardFrameworks={STANDARD_FRAMEWORKS}
         defaultStandardCodes={defaultStandardCodes}
-        defaultStandardGrade={4}
-        singleStandard
+        defaultStandardGrade={defaultStandardGrade}
         widaChecks
         defaultLanguages={CLASS_LANGUAGES}
         onUploadMaterials={(klass) => {

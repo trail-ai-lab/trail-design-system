@@ -5,6 +5,46 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+## 3.15.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.15.0`.
+
+### Minor Changes
+
+- **Session goals can be edited after the session starts:** `GoalsPanel` `onEditGoals` adds an edit
+  button to "Session goals", which opens the new **`SessionGoalsDialog`**: the new session form's
+  goal switches (checks on or off, the objective, each standard set's standards, WIDA). The switches
+  themselves are the new **`SessionGoalsFields`**, shared with `NewSessionForm` `goalSwitches`, and
+  `sessionGoalsResult` gives the goals switched on. After a save, show `stale` with "Check again" to
+  re-check students against the new goals. Live and Session review page stories use it.
+- **`GoalsPanel` puts the class overview on top**, then alerts, then "Session goals" and the
+  students. The goals show before the first check too, and `widaChecks` lists WIDA as a goal before
+  any results. `SessionGoalWida.scored` is optional (no tally without it).
+- **`SummaryQaPanel` opens on Q&A:** Q&A is now the first tab and the default (`defaultValue`
+  `"qa"`); pass `defaultValue="summary"` to open on Summary as before.
+- **`SummaryCard`'s "Summarize since {lastCheckIn}" moved up beside Summarize** in the header
+  (it was in the footer); "Nothing new since {lastCheckIn}" shows under the title.
+- **SLAI/Pages/Live:** no Transcript toggle; the right panel (Goals, Transcript) always shows, and
+  "Summary & Q&A" only hides the left one. The **Summary Qa Only** story is removed.
+- **`NewSessionForm` can switch goals on per session:** `goalSwitches` turns "Session goals" into
+  switches, all off by default: a master "Check students' talk" switch, then one per goal — the
+  session objective, each of `standardFrameworks` (its own `StandardMultiPicker` over the
+  `standards` with that `framework`), and WIDA speaking levels with `widaChecks`. Only goals switched
+  on are sent: control which with `assessment` / `defaultAssessment` / `onAssessmentChange`
+  (`SessionAssessmentValue`). `onStartSession` now also gets `assessment`; without `goalSwitches`
+  it's derived from the objective, the standards picked and `widaChecks`. Stories:
+  **SLAI/NewSessionForm › Goal Switches** and **› Goal Switches On**; the SLAI page uses them too:
+  **SLAI/Pages/Live › New Session** (checks off, as SLAI starts) and **› New Session Goals On**
+  (objective, CCSS, NGSS and WIDA on).
+- **Standards can come from several sets:** `StandardOption.framework` names the set a standard
+  belongs to, and the new `StandardFramework` (`id`, `label`, `description`) describes it, e.g.
+  CCSS and NGSS.
+
+### Deprecated
+
+- **`GoalsPanel` `standardPicker`:** use `onEditGoals` with `SessionGoalsDialog`, which edits every
+  goal the way the new session form sets them.
+
 ## 3.14.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.14.0`.

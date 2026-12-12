@@ -49,8 +49,18 @@ import { isNameTaken } from "@/components/slai/lib/name-key"
 import {
   StandardMultiPicker,
   StandardPicker,
+  type StandardFramework,
   type StandardOption,
 } from "@/components/slai/standard-picker"
+import {
+  ALL_STANDARDS,
+  NO_ASSESSMENT,
+  SessionGoalsFields,
+  sessionGoalsResult,
+  type SessionAssessmentValue,
+} from "@/components/slai/session-goals-fields"
+
+export type { SessionAssessmentValue }
 
 const NEW_CLASS = "__new_class__"
 
@@ -63,6 +73,11 @@ const NEW_CLASS = "__new_class__"
  * (optional); with `standards` it also picks the standards (e.g. CCSS) the
  * session works on — any number, all optional. With `widaChecks` it says
  * that English learners also get a WIDA speaking level.
+ *
+ * With `goalSwitches` the teacher picks which goals this session's talk is
+ * checked against: a master "Check students' talk" switch, then one switch
+ * per goal (the objective, each of `standardFrameworks`, WIDA), all off by
+ * default. Only goals switched on reach `onStartSession`.
  *
  * Give it the page's full width: a wide card has two columns, a narrow one
  * stacks them.
@@ -98,6 +113,11 @@ function NewSessionForm({
   onStandardGradeChange,
   singleStandard = false,
   widaChecks = false,
+  goalSwitches = false,
+  standardFrameworks,
+  assessment: assessmentProp,
+  defaultAssessment,
+  onAssessmentChange,
   className,
 }: {
   classes: string[]
@@ -114,6 +134,9 @@ function NewSessionForm({
     standardCodes: string[]
     /** @deprecated Use `standardCodes`. The first standard picked, or null. */
     standardCode: string | null
+    /** Which goals the session's talk is checked against. Without
+     * `goalSwitches`, derived from the objective and standards given */
+    assessment: SessionAssessmentValue
   }) => void
   /** Session is being created; disables the form and shows a spinner */
   loading?: boolean
@@ -170,6 +193,18 @@ function NewSessionForm({
   /** Checks also rate English learners' speaking on WIDA; says so under the
    * goals. Nothing to pick: it's automatic */
   widaChecks?: boolean
+  /**
+   * Each goal gets a switch, off by default, under a master "Check students'
+   * talk" switch; only goals switched on are checked and sent
+   */
+  goalSwitches?: boolean
+  /** With `goalSwitches`, one row per standard set, picking from the
+   * `standards` whose `framework` matches. Without it, one row for all */
+  standardFrameworks?: StandardFramework[]
+  /** With `goalSwitches`, which goals are switched on */
+  assessment?: SessionAssessmentValue
+  defaultAssessment?: Partial<SessionAssessmentValue>
+  onAssessmentChange?: (assessment: SessionAssessmentValue) => void
   className?: string
 }) {
   const uid = React.useId()
@@ -208,6 +243,62 @@ function NewSessionForm({
       onStandardCodeChange?.(codes[0] ?? null)
     },
   })
+  const [assessment, setAssessment] =
+    useControllableState<SessionAssessmentValue>({
+      value: assessmentProp,
+      defaultValue: { ...NO_ASSESSMENT, ...defaultAssessment },
+      onChange: onAssessmentChange,
+    })
+
+  const startSession = () => {
+    const codes = standards ? standardCodes : []
+    let sentObjective = objective.trim()
+    let sentCodes = codes
+    let sentAssessment: SessionAssessmentValue
+    if (!goalSwitches) {
+      const frameworkOf = new Map(
+        (standards ?? []).map((s) => [s.code, s.framework])
+      )
+      sentAssessment = {
+        enabled: true,
+        objective: sentObjective !== "",
+        frameworks: [
+          ...new Set(
+            codes.map((code) => frameworkOf.get(code) ?? ALL_STANDARDS)
+          ),
+        ],
+        wida: widaChecks,
+      }
+    } else {
+      const goals = sessionGoalsResult(
+        { assessment, objective, standardCodes: codes },
+        { standards, standardFrameworks, widaChecks }
+      )
+      sentObjective = goals.objective
+      sentCodes = goals.standardCodes
+      sentAssessment = goals.assessment
+    }
+    onStartSession?.({
+      klass: resolvedClass,
+      session,
+      languages: languagesRef.current,
+      materialIds,
+      objective: sentObjective,
+      standardCodes: sentCodes,
+      standardCode: sentCodes[0] ?? null,
+      assessment: sentAssessment,
+    })
+  }
+
+  const objectiveDescription =
+    "What students should be able to say or do by the end, in your words."
+  const wida = (
+    <>
+      English learners also get a WIDA level (1–6) for the English they speak,
+      rated for their grade. Mark who is an English learner on the class&apos;s
+      Students page.
+    </>
+  )
 
   return (
     <Card className={className}>
@@ -353,86 +444,101 @@ function NewSessionForm({
                 <SectionLabel asChild>
                   <legend className="mb-3">Session goals</legend>
                 </SectionLabel>
-                <FieldGroup className="gap-4">
-                  <Field>
-                    <FieldLabel htmlFor={`${uid}-new-session-objective`}>
-                      Session objective
-                      <span className="font-normal text-muted-foreground">
-                        — optional
-                      </span>
-                    </FieldLabel>
-                    <Textarea
-                      id={`${uid}-new-session-objective`}
-                      placeholder="e.g., Students explain why two fractions are equal using a drawing or a number line."
-                      value={objective}
-                      onChange={(event) => setObjective(event.target.value)}
-                      disabled={loading}
-                      className="min-h-20"
-                    />
-                    <FieldDescription>
-                      What students should be able to say or do by the end, in
-                      your words.
-                    </FieldDescription>
-                  </Field>
-                  {standards && (
+                {goalSwitches ? (
+                  <SessionGoalsFields
+                    value={{ assessment, objective, standardCodes }}
+                    onValueChange={(next) => {
+                      setAssessment(next.assessment)
+                      setObjective(next.objective)
+                      setStandardCodes(next.standardCodes)
+                    }}
+                    standards={standards}
+                    standardFrameworks={standardFrameworks}
+                    standardLabel={standardLabel}
+                    standardsLoading={standardsLoading}
+                    singleStandard={singleStandard}
+                    widaChecks={widaChecks}
+                    defaultStandardGrade={defaultStandardGrade}
+                    onStandardGradeChange={onStandardGradeChange}
+                    disabled={loading}
+                  />
+                ) : (
+                  <FieldGroup className="gap-4">
                     <Field>
-                      <FieldLabel htmlFor={`${uid}-new-session-standards`}>
-                        {standardLabel}{" "}
-                        {singleStandard ? "standard" : "standards"}
+                      <FieldLabel htmlFor={`${uid}-new-session-objective`}>
+                        Session objective
                         <span className="font-normal text-muted-foreground">
                           — optional
                         </span>
                       </FieldLabel>
-                      {singleStandard ? (
-                        <StandardPicker
-                          id={`${uid}-new-session-standards`}
-                          standards={standards}
-                          loading={standardsLoading}
-                          value={standardCodes[0] ?? null}
-                          onValueChange={(code) =>
-                            setStandardCodes(code ? [code] : [])
-                          }
-                          noneLabel="No standard"
-                          defaultGrade={defaultStandardGrade}
-                          onGradeChange={onStandardGradeChange}
-                          disabled={loading}
-                        />
-                      ) : (
-                        <StandardMultiPicker
-                          id={`${uid}-new-session-standards`}
-                          standards={standards}
-                          standardLabel={standardLabel}
-                          loading={standardsLoading}
-                          value={standardCodes}
-                          onValueChange={setStandardCodes}
-                          defaultGrade={defaultStandardGrade}
-                          onGradeChange={onStandardGradeChange}
-                          disabled={loading}
-                        />
-                      )}
+                      <Textarea
+                        id={`${uid}-new-session-objective`}
+                        placeholder="e.g., Students explain why two fractions are equal using a drawing or a number line."
+                        value={objective}
+                        onChange={(event) => setObjective(event.target.value)}
+                        disabled={loading}
+                        className="min-h-20"
+                      />
                       <FieldDescription>
-                        {singleStandard
-                          ? "Each student's talk is checked against it after the session; you can also change it later."
-                          : "Pick as many as the session works on. Each student's talk is checked against them after the session; you can also change them later."}
+                        {objectiveDescription}
                       </FieldDescription>
                     </Field>
-                  )}
-                  {widaChecks && (
-                    <Field>
-                      <FieldContent>
-                        <FieldTitle>
-                          WIDA speaking levels
-                          <Badge variant="secondary">Automatic</Badge>
-                        </FieldTitle>
+                    {standards && (
+                      <Field>
+                        <FieldLabel htmlFor={`${uid}-new-session-standards`}>
+                          {standardLabel}{" "}
+                          {singleStandard ? "standard" : "standards"}
+                          <span className="font-normal text-muted-foreground">
+                            — optional
+                          </span>
+                        </FieldLabel>
+                        {singleStandard ? (
+                          <StandardPicker
+                            id={`${uid}-new-session-standards`}
+                            standards={standards}
+                            loading={standardsLoading}
+                            value={standardCodes[0] ?? null}
+                            onValueChange={(code) =>
+                              setStandardCodes(code ? [code] : [])
+                            }
+                            noneLabel="No standard"
+                            defaultGrade={defaultStandardGrade}
+                            onGradeChange={onStandardGradeChange}
+                            disabled={loading}
+                          />
+                        ) : (
+                          <StandardMultiPicker
+                            id={`${uid}-new-session-standards`}
+                            standards={standards}
+                            standardLabel={standardLabel}
+                            loading={standardsLoading}
+                            value={standardCodes}
+                            onValueChange={setStandardCodes}
+                            defaultGrade={defaultStandardGrade}
+                            onGradeChange={onStandardGradeChange}
+                            disabled={loading}
+                          />
+                        )}
                         <FieldDescription>
-                          English learners also get a WIDA level (1–6) for the
-                          English they speak, rated for their grade. Mark who is
-                          an English learner on the class&apos;s Students page.
+                          {singleStandard
+                            ? "Each student's talk is checked against it after the session; you can also change it later."
+                            : "Pick as many as the session works on. Each student's talk is checked against them after the session; you can also change them later."}
                         </FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  )}
-                </FieldGroup>
+                      </Field>
+                    )}
+                    {widaChecks && (
+                      <Field>
+                        <FieldContent>
+                          <FieldTitle>
+                            WIDA speaking levels
+                            <Badge variant="secondary">Automatic</Badge>
+                          </FieldTitle>
+                          <FieldDescription>{wida}</FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    )}
+                  </FieldGroup>
+                )}
               </FieldSet>
             </FieldGroup>
 
@@ -457,17 +563,7 @@ function NewSessionForm({
         <Button
           className="w-full @3xl/new-session-footer:ml-auto @3xl/new-session-footer:w-auto"
           disabled={!resolvedClass || classTaken || loading}
-          onClick={() =>
-            onStartSession?.({
-              klass: resolvedClass,
-              session,
-              languages: languagesRef.current,
-              materialIds,
-              objective: objective.trim(),
-              standardCodes: standards ? standardCodes : [],
-              standardCode: standards ? (standardCodes[0] ?? null) : null,
-            })
-          }
+          onClick={startSession}
         >
           {loading ? (
             <Spinner data-icon="inline-start" />

@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { MessagesSquareIcon, ScrollTextIcon } from "lucide-react"
+import { MessagesSquareIcon } from "lucide-react"
 
 import { ActivityPickerSheet } from "@/components/slai/activity-picker"
 import { AppShell } from "@/components/slai/app-shell"
@@ -30,15 +30,14 @@ import { PanelToggle } from "@/components/patterns/panel-toggle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
 import type { StudentInsight } from "@/components/slai/student-insight-card"
-import { StandardPicker } from "@/components/slai/standard-picker"
 import {
   GROUP_1_LINES,
   GROUP_2_LINES,
   LIVE_LINE_COUNT,
   type SessionLine,
 } from "./_session-fixtures"
-import { STANDARDS } from "./_standard-fixtures"
-import { GOAL, OBJECTIVE } from "./_student-fixtures"
+import { useEditableGoals } from "./_editable-goals"
+import { GOAL, MULTI_GOALS, OBJECTIVE } from "./_student-fixtures"
 import { cn } from "@/lib/utils"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
@@ -359,23 +358,25 @@ const SLAI_SIDEBAR = <PageSidebar activeNav="live" liveSessionActive />
 
 function ActiveSessionPage({
   defaultQaVisible = true,
-  defaultTranscriptVisible = true,
   defaultTab = "transcript",
 }: {
   defaultQaVisible?: boolean
-  defaultTranscriptVisible?: boolean
   /** The right panel's open tab: Goals or Transcript */
   defaultTab?: "goals" | "transcript"
 }) {
   const [tab, setTab] = React.useState(defaultTab)
-  // Sample results exist for GOAL only; another standard makes them stale.
-  const [standard, setStandard] = React.useState<string | null>(GOAL.code)
   const [checking, setChecking] = React.useState(false)
-  // Which panels show; the last one showing can't be hidden.
+  // The session's goals, editable from the Goals tab; sample results exist
+  // for the starting goals only, so editing them makes the results stale.
+  const goals = useEditableGoals({
+    onCheck: () => {
+      setChecking(true)
+      setTimeout(() => setChecking(false), 1500)
+    },
+  })
+  // The Q&A & Summary panel can be hidden; the right panel (Goals,
+  // Transcript) always shows.
   const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
-  const [transcriptVisible, setTranscriptVisible] = React.useState(
-    defaultTranscriptVisible
-  )
   const [sheet, setSheet] = React.useState<
     "activity" | "materials" | "language" | "invite" | null
   >(null)
@@ -449,18 +450,9 @@ function ActiveSessionPage({
               variant="primary"
               pressed={qaVisible}
               onPressedChange={setQaVisible}
-              disabled={qaVisible && !transcriptVisible}
             >
               <MessagesSquareIcon data-icon="inline-start" />
               Summary &amp; Q&amp;A
-            </PanelToggle>
-            <PanelToggle
-              pressed={transcriptVisible}
-              onPressedChange={setTranscriptVisible}
-              disabled={transcriptVisible && !qaVisible}
-            >
-              <ScrollTextIcon data-icon="inline-start" />
-              Transcript
             </PanelToggle>
             <SessionActions
               onAddActivity={() => setSheet("activity")}
@@ -478,15 +470,12 @@ function ActiveSessionPage({
       <div
         className={cn(
           "flex min-h-0 flex-1 flex-col gap-(--shell-gap) p-(--shell-gap)",
-          qaVisible && transcriptVisible && "lg:grid lg:grid-cols-2"
+          qaVisible && "lg:grid lg:grid-cols-2"
         )}
       >
         {qaVisible && (
           <SummaryQaPanel
-            className={cn(
-              "h-(--shell-panel-h) lg:h-full",
-              !transcriptVisible && "h-auto min-h-0 flex-1"
-            )}
+            className="h-(--shell-panel-h) lg:h-full"
             summary={{
               scopeLabel,
               summary: SUMMARIES[scope],
@@ -512,72 +501,51 @@ function ActiveSessionPage({
             }}
           />
         )}
-        {transcriptVisible && (
-          <Tabs
-            value={tab}
-            onValueChange={(value) => setTab(value as typeof tab)}
-            className={cn(
-              "h-(--shell-panel-h) min-h-0 lg:h-full",
-              !qaVisible && "h-auto flex-1"
-            )}
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as typeof tab)}
+          className={cn(
+            "h-(--shell-panel-h) min-h-0 lg:h-full",
+            !qaVisible && "h-auto flex-1"
+          )}
+        >
+          <TabsList className="w-full">
+            <TabsTrigger value="goals">Goals</TabsTrigger>
+            <TabsTrigger value="transcript">Transcript</TabsTrigger>
+          </TabsList>
+          <TabsContent
+            value="goals"
+            // Inset (cancelled by the negative margin) so the cards' ring
+            // and shadow aren't clipped by the scroll edge.
+            className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1"
           >
-            <TabsList className="w-full">
-              <TabsTrigger value="goals">Goals</TabsTrigger>
-              <TabsTrigger value="transcript">Transcript</TabsTrigger>
-            </TabsList>
-            <TabsContent
-              value="goals"
-              // Inset (cancelled by the negative margin) so the cards' ring
-              // and shadow aren't clipped by the scroll edge.
-              className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1"
-            >
-              <GoalsPanel
-                standardLabel="CCSS"
-                objective={OBJECTIVE}
-                goal={GOAL}
-                stale={
-                  standard === GOAL.code
-                    ? undefined
-                    : "The session's standard changed since these results."
-                }
-                standardPicker={
-                  <StandardPicker
-                    aria-label="Session standard"
-                    standards={STANDARDS}
-                    value={standard}
-                    onValueChange={setStandard}
-                    noneLabel="No standard"
-                  />
-                }
-                students={scope === "group-1" ? LIVE_INSIGHTS : []}
-                provisional
-                checkedAt={scope === "group-1" ? "3:49 PM" : undefined}
-                newLines={scope === "group-1" ? 1 : undefined}
-                loading={checking}
-                onCheck={() => {
-                  setChecking(true)
-                  setTimeout(() => setChecking(false), 1500)
-                }}
-                missingSamples={scope === "group-2" ? ["Diego"] : undefined}
-              />
-            </TabsContent>
-            <TabsContent value="transcript" className="min-h-0">
-              <TranscriptCard
-                className="h-full"
-                groups={groups}
-                scope={scope}
-                status={activeGroup?.status ?? "recording"}
-                translationLanguage="English"
-                highlightedEntryId={highlightedEntryId}
-                onHighlightedEntryIdChange={(entryId) =>
-                  setHighlight({ scope, entryId })
-                }
-                onCheckIn={checkIn}
-                checkingIn={checkingIn}
-              />
-            </TabsContent>
-          </Tabs>
-        )}
+            <GoalsPanel
+              students={scope === "group-1" ? LIVE_INSIGHTS : []}
+              provisional
+              checkedAt={scope === "group-1" ? "3:49 PM" : undefined}
+              newLines={scope === "group-1" ? 1 : undefined}
+              loading={checking}
+              missingSamples={scope === "group-2" ? ["Diego"] : undefined}
+              {...goals.panel}
+            />
+            {goals.dialog}
+          </TabsContent>
+          <TabsContent value="transcript" className="min-h-0">
+            <TranscriptCard
+              className="h-full"
+              groups={groups}
+              scope={scope}
+              status={activeGroup?.status ?? "recording"}
+              translationLanguage="English"
+              highlightedEntryId={highlightedEntryId}
+              onHighlightedEntryIdChange={(entryId) =>
+                setHighlight({ scope, entryId })
+              }
+              onCheckIn={checkIn}
+              checkingIn={checkingIn}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
 
       <ActivityPickerSheet
@@ -644,7 +612,13 @@ function WaitingForGroupsPage() {
   )
 }
 
-function NewSessionPage() {
+function NewSessionPage({
+  defaultAssessment,
+  defaultStandardCodes,
+}: Pick<
+  React.ComponentProps<typeof NewSessionWithMaterials>,
+  "defaultAssessment" | "defaultStandardCodes"
+>) {
   return (
     <AppShell
       sidebar={<PageSidebar activeNav="live" />}
@@ -659,7 +633,8 @@ function NewSessionPage() {
           classes={CLASSES.map((c) => c.name)}
           defaultClass={CLASS_NAME}
           defaultObjective={OBJECTIVE}
-          defaultStandardCodes={[GOAL.code]}
+          defaultStandardCodes={defaultStandardCodes}
+          defaultAssessment={defaultAssessment}
           className="w-full"
         />
       </div>
@@ -683,8 +658,6 @@ export default meta
 type Story = StoryObj
 
 export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
-/** "Summary & Q&A" off: the transcript takes the whole page. Its own toggle
- * is disabled while it's the only panel showing. */
 /** The Goals tab: each student's progress so far on every session goal (the
  * objective, the standard, WIDA), plus cultural connections and academic
  * language (provisional until the recording is uploaded). Group 2 shows the
@@ -692,16 +665,35 @@ export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
 export const Goals: Story = {
   render: () => <ActiveSessionPage defaultTab="goals" />,
 }
+/** "Summary & Q&A" off: Goals and Transcript take the whole page. */
 export const TranscriptOnly: Story = {
   render: () => <ActiveSessionPage defaultQaVisible={false} />,
-}
-/** "Transcript" off: Summary and Q&A take the whole page. */
-export const SummaryQaOnly: Story = {
-  render: () => <ActiveSessionPage defaultTranscriptVisible={false} />,
 }
 export const WaitingForGroups: Story = {
   render: () => <WaitingForGroupsPage />,
 }
 /** Filled in for a grade 4 English-Spanish class: its objective, a grade 4
  * standard, WIDA (automatic for English learners) and both languages. */
-export const NewSession: Story = { render: () => <NewSessionPage /> }
+/** Starting a session. Student checks are off until the teacher turns on
+ * "Check students' talk"; then each goal (the objective, CCSS standards,
+ * NGSS standards, WIDA levels) has its own switch, and only the goals
+ * switched on are checked in the live session. */
+export const NewSession: Story = {
+  render: () => <NewSessionPage defaultStandardCodes={[GOAL.code]} />,
+}
+/** Checks on, with every goal switched on: the objective, two CCSS
+ * standards, an NGSS performance expectation (grade 9 in the picker) and
+ * WIDA levels. Each framework's picker takes any number of standards. */
+export const NewSessionGoalsOn: Story = {
+  render: () => (
+    <NewSessionPage
+      defaultStandardCodes={[...MULTI_GOALS.map((g) => g.code), "HS-LS1-5"]}
+      defaultAssessment={{
+        enabled: true,
+        objective: true,
+        frameworks: ["ccss-math", "ngss"],
+        wida: true,
+      }}
+    />
+  ),
+}
