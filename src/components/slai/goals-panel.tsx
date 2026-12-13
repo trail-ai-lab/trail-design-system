@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
 import { SectionLabel } from "@/components/patterns/section-label"
+import { CheckProgress, type CheckStep } from "@/components/slai/check-progress"
 import { ClassOverviewGrid } from "@/components/slai/class-overview-grid"
 import { InsightCallout } from "@/components/slai/insight-callout"
 import {
@@ -105,7 +106,9 @@ function joinNames(names: string[]) {
  * group has said so far).
  *
  * Without results it shows why (`blocked`) or a "Check students" button
- * (`onCheck`). `provisional` marks Live results: the line on top says when
+ * (`onCheck`). While a check runs (`loading`), `progress` lists its steps
+ * ("Reading the transcript", "Checking 4.OA.2 for 4 students"…) so a long
+ * check shows where it is. `provisional` marks Live results: the line on top says when
  * they were checked and how many lines came in since (`newLines`).
  */
 function GoalsPanel({
@@ -121,6 +124,7 @@ function GoalsPanel({
   blocked,
   onCheck,
   loading = false,
+  progress,
   stale,
   checkedAt,
   newLines,
@@ -157,6 +161,9 @@ function GoalsPanel({
   onCheck?: () => void
   /** A check is running */
   loading?: boolean
+  /** The running check's steps, shown while `loading`; take them from the
+   * pipeline's own stages */
+  progress?: CheckStep[]
   /** Why the results are out of date; shows them with a "Check again" */
   stale?: string
   /** When the results were produced, formatted, e.g. "10:42 AM" */
@@ -258,6 +265,10 @@ function GoalsPanel({
   const goalCount =
     goalList.length + (objective ? 1 : 0) + (wida || widaChecks ? 1 : 0)
   const hasResults = !blocked && students.length > 0
+  const steps =
+    loading && progress && progress.length > 0 ? (
+      <CheckProgress label="Check progress" steps={progress} />
+    ) : null
 
   return (
     <div
@@ -308,6 +319,7 @@ function GoalsPanel({
           )}
         </div>
       )}
+      {hasResults && steps}
 
       {hasResults && (
         <section className="flex flex-col gap-3">
@@ -396,7 +408,10 @@ function GoalsPanel({
             </EmptyDescription>
           </EmptyHeader>
           {onCheck && (
-            <EmptyContent>{checkButton("Check students")}</EmptyContent>
+            <EmptyContent>
+              {checkButton("Check students")}
+              {steps && <div className="mt-2 self-stretch">{steps}</div>}
+            </EmptyContent>
           )}
         </Empty>
       ) : null}

@@ -10,6 +10,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { useControllableState } from "@/lib/use-controllable-state"
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import {
@@ -305,9 +306,11 @@ function PartnerChatPanel({
                 >
                   <div className="flex flex-col gap-2">
                     {message.text && (
-                      <p className="self-start rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed text-pretty wrap-anywhere">
-                        {message.text}
-                      </p>
+                      <Bubble variant="muted">
+                        <BubbleContent className="px-4 py-3 text-pretty wrap-anywhere">
+                          {message.text}
+                        </BubbleContent>
+                      </Bubble>
                     )}
                     {documents}
                     <ProposalCard
@@ -397,7 +400,7 @@ function PartnerChatPanel({
               </div>
             ) : undefined
           }
-          toolbar={status === "closed" ? t.hintClosed : t.hintOpen({ name })}
+          footer={status === "closed" ? t.hintClosed : t.hintOpen({ name })}
         />
       </CardFooter>
     </Card>

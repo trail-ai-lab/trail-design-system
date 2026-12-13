@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { DEFAULT_LANGUAGES } from "@/components/slai/language-settings-form"
 import {
   RecordingDonePanel,
+  RecordingProcessingPanel,
   RecordingReadyPanel,
   RecordingUploadingPanel,
   UploadErrorPanel,
@@ -55,6 +56,51 @@ export const UploadingRetryHidden: Story = {
       attempt={2}
       totalAttempts={4}
       showAttempts={false}
+    />
+  ),
+}
+
+/** Uploaded: SLAI is getting it ready, step by step. */
+export const Processing: Story = {
+  render: () => (
+    <RecordingProcessingPanel
+      steps={[
+        { label: "Transcribing", status: "done", detail: "12:34" },
+        { label: "Translating to English", status: "running" },
+        { label: "Matching voices to students", status: "pending" },
+        { label: "Summarizing", status: "pending" },
+      ]}
+    />
+  ),
+}
+
+/** A step failed: an error mark, and the recording is still saved. */
+export const ProcessingFailed: Story = {
+  render: () => (
+    <RecordingProcessingPanel
+      steps={[
+        { label: "Transcribing", status: "done" },
+        { label: "Summarizing", status: "error" },
+        { label: "Matching voices to students", status: "pending" },
+      ]}
+      onRetry={() => {}}
+      onOpenRecording={() => {}}
+    />
+  ),
+}
+
+/** Ready to open: "Open recording", with "New recording" beside it. */
+export const DoneWithOpen: Story = {
+  render: () => (
+    <RecordingDonePanel
+      name="recording-2026-08-21.webm"
+      durationSeconds={754}
+      sizeBytes={4_400_000}
+      note="Its transcript and summary are ready."
+      actionLabel="Open recording"
+      onAction={() => {}}
+      secondaryActionLabel="New recording"
+      onSecondaryAction={() => {}}
     />
   ),
 }

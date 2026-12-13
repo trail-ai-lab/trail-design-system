@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, fn, screen, waitFor } from "storybook/test"
 
 import {
   SessionChatCard,
@@ -24,18 +25,11 @@ const MESSAGES: ChatMessage[] = [
   },
 ]
 
-// a11y: scrollable-region-focusable disabled. Upstream: Radix ScrollArea's viewport isn't keyboard-focusable.
-const A11Y = {
-  config: {
-    rules: [{ id: "scrollable-region-focusable", enabled: false }],
-  },
-}
-
 const meta: Meta<typeof SessionChatCard> = {
   title: "SLAI/SessionChat",
   component: SessionChatCard,
   tags: ["autodocs"],
-  parameters: { layout: "padded", a11y: A11Y },
+  parameters: { layout: "padded" },
   decorators: [
     // Full-height component: needs a sized parent or h-full collapses.
     (Story) => (
@@ -309,5 +303,121 @@ export const ClickableSources: Story = {
         ],
       },
     ],
+  },
+}
+
+const CITED_ANSWER: ChatMessage = {
+  id: "2",
+  role: "assistant",
+  content:
+    "Group 1 is closest. Aarav linked a steeper ramp to the ball speeding up [1], and Mei suggested timing three angles to check it [2]. The unit's slides frame this as acceleration [3].",
+  grounding: "transcript-curriculum",
+  sources: [
+    "Aarav: “The steeper it is, the faster it gets at the bottom.”",
+    "Mei: “Let’s time it at three angles and see.”",
+  ],
+  materials: [
+    {
+      name: "Unit 3 slides.pdf",
+      section: "Motion > Acceleration",
+      location: "slide 4",
+      excerpt:
+        "Acceleration is a change in speed over time. On a steeper ramp, speed changes faster.",
+    },
+  ],
+  followUps: ["What should I ask Group 1 next?", "Which group is furthest?"],
+}
+
+/** `[n]` in an answer cites its evidence in order (`sources`, then
+ * `materials`): each opens that passage. Under a finished answer: Copy, "Ask
+ * again" (`onRegenerate`) and a rating (`onFeedback`). The latest answer's
+ * `followUps` show under it, one click to send. */
+export const CitationsAndActions: Story = {
+  args: {
+    scopeLabel: "All groups",
+    className: "h-full",
+    onSend: fn(),
+    onSourceClick: fn(),
+    onRegenerate: fn(),
+    onFeedback: fn(),
+    messages: [MESSAGES[0], CITED_ANSWER],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: /^Source 1: Aarav/ })
+    )
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Show in transcript" })
+    )
+    await expect(args.onSourceClick).toHaveBeenCalledWith(CITED_ANSWER, 0)
+    await userEvent.keyboard("{Escape}")
+
+    const good = canvas.getByRole("button", { name: "Good response" })
+    await userEvent.click(good)
+    await expect(args.onFeedback).toHaveBeenCalledWith(CITED_ANSWER, "up")
+    await waitFor(() => expect(good).toHaveAttribute("aria-pressed", "true"))
+
+    await userEvent.click(canvas.getByRole("button", { name: "Ask again" }))
+    await expect(args.onRegenerate).toHaveBeenCalledWith(CITED_ANSWER)
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "What should I ask Group 1 next?" })
+    )
+    await expect(args.onSend).toHaveBeenCalledWith(
+      "What should I ask Group 1 next?"
+    )
+  },
+}
+
+/** Before any text arrives, a shimmer says what it's doing (`loading`,
+ * `thinkingLabel`). */
+export const Thinking: Story = {
+  args: {
+    messages: MESSAGES,
+    scopeLabel: "Group 1",
+    loading: true,
+    thinkingLabel: "Reading Group 1's transcript",
+    className: "h-full",
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText("Reading Group 1's transcript…")
+    ).toBeInTheDocument()
+  },
+}
+
+/** An answer with `status: "streaming"` grows as it arrives; its actions and
+ * follow-ups wait until it's done. */
+export const Streaming: Story = {
+  args: {
+    scopeLabel: "All groups",
+    className: "h-full",
+    onRegenerate: () => {},
+    onFeedback: () => {},
+    messages: [
+      MESSAGES[0],
+      {
+        ...CITED_ANSWER,
+        status: "streaming",
+        content: "Group 1 is closest. Aarav linked a steeper ramp to",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: "Copy" })).toBeNull()
+    await expect(canvas.queryByRole("group", { name: "Ask next" })).toBeNull()
+  },
+}
+
+/** A long thread opens at the latest question, and "Scroll to end" shows
+ * once the teacher scrolls away from the newest answer. */
+export const LongThread: Story = {
+  args: {
+    scopeLabel: "All groups",
+    className: "h-full",
+    messages: Array.from({ length: 4 }, (_, i) => [
+      { ...MESSAGES[0], id: `q${i}` },
+      { ...CITED_ANSWER, id: `a${i}`, followUps: undefined },
+    ]).flat(),
   },
 }

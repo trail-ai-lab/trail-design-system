@@ -27,6 +27,7 @@ import { LanguageMultiSelect } from "@/components/slai/language-multi-select"
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 import { DetailList } from "@/components/patterns/detail-list"
 import type { LanguageOptions } from "@/components/slai/lib/language-option"
+import { CheckProgress, type CheckStep } from "@/components/slai/check-progress"
 
 /** Splits "lesson.webm" into ["lesson", ".webm"] so the extension stays fixed. */
 function splitExtension(filename: string): [string, string] {
@@ -180,6 +181,84 @@ function RecordingUploadingPanel({
 }
 
 /**
+ * The recording is uploaded and SLAI is getting it ready (transcribing,
+ * translating, matching voices, summarizing), each step listed as it goes.
+ * It carries on without the page, so the note says it can be closed.
+ *
+ * When a step fails (`status: "error"`) the spinner gives way to an error
+ * mark and the panel says the recording is still saved, with "Open
+ * recording" (`onOpenRecording`) and "Try again" (`onRetry`) when passed.
+ */
+function RecordingProcessingPanel({
+  title = "Getting your recording ready",
+  description = "You can close this. It keeps going, and the recording will be under Recordings.",
+  failedTitle = "Some steps didn't finish",
+  failedDescription = "The recording is saved. Open it to see what's there, or try the steps again.",
+  steps,
+  onOpenRecording,
+  onRetry,
+  className,
+}: {
+  title?: string
+  description?: string
+  /** Title once a step has failed */
+  failedTitle?: string
+  /** Line under the title once a step has failed */
+  failedDescription?: string
+  /** The processing steps, from the pipeline's own stages */
+  steps: CheckStep[]
+  /** Adds "Open recording" once a step has failed */
+  onOpenRecording?: () => void
+  /** Adds "Try again" once a step has failed, e.g. to rerun processing */
+  onRetry?: () => void
+  className?: string
+}) {
+  const failed = steps.some((step) => step.status === "error")
+  return (
+    <Empty
+      data-slot="recording-processing-panel"
+      data-failed={failed || undefined}
+      className={cn("p-4", className)}
+    >
+      <EmptyHeader>
+        {failed ? (
+          <EmptyMedia
+            variant="icon"
+            className="bg-destructive/10 text-destructive"
+          >
+            <XCircleIcon />
+          </EmptyMedia>
+        ) : (
+          <EmptyMedia variant="icon">
+            <Spinner />
+          </EmptyMedia>
+        )}
+        <EmptyTitle>{failed ? failedTitle : title}</EmptyTitle>
+        <EmptyDescription>
+          {failed ? failedDescription : description}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="max-w-xs">
+        <CheckProgress label="Processing steps" steps={steps} />
+        {failed && (onOpenRecording || onRetry) && (
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {onRetry && (
+              <Button variant="outline" onClick={onRetry}>
+                <RefreshCwIcon data-icon="inline-start" />
+                Try again
+              </Button>
+            )}
+            {onOpenRecording && (
+              <Button onClick={onOpenRecording}>Open recording</Button>
+            )}
+          </div>
+        )}
+      </EmptyContent>
+    </Empty>
+  )
+}
+
+/**
  * Upload finished, laid out like an empty state: success icon, title, an
  * optional note, then the saved recording's details and a next action.
  */
@@ -192,6 +271,8 @@ function RecordingDonePanel({
   actionLabel = "New recording",
   actionVariant = "default",
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   className,
 }: {
   title?: string
@@ -207,6 +288,10 @@ function RecordingDonePanel({
     "default" | "outline"
   >
   onAction?: () => void
+  /** A second, outline button beside the action, e.g. "New recording"
+   * when the action is "Open recording" */
+  secondaryActionLabel?: string
+  onSecondaryAction?: () => void
   className?: string
 }) {
   return (
@@ -227,9 +312,16 @@ function RecordingDonePanel({
             { label: "Size", value: formatBytes(sizeBytes) },
           ]}
         />
-        <Button variant={actionVariant} onClick={onAction}>
-          {actionLabel}
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          {secondaryActionLabel && (
+            <Button variant="outline" onClick={onSecondaryAction}>
+              {secondaryActionLabel}
+            </Button>
+          )}
+          <Button variant={actionVariant} onClick={onAction}>
+            {actionLabel}
+          </Button>
+        </div>
       </EmptyContent>
     </Empty>
   )
@@ -305,6 +397,7 @@ function UploadErrorPanel({
 export {
   RecordingReadyPanel,
   RecordingUploadingPanel,
+  RecordingProcessingPanel,
   RecordingDonePanel,
   UploadErrorPanel,
 }

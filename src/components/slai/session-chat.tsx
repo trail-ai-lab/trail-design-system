@@ -3,16 +3,20 @@
 import * as React from "react"
 import {
   BookOpenTextIcon,
+  CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
+  CopyIcon,
   FileTextIcon,
   MessageSquareQuoteIcon,
+  LoaderCircleIcon,
+  RefreshCcwIcon,
   SparklesIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useControllableState } from "@/lib/use-controllable-state"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -32,11 +36,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
-import {
   Card,
   CardAction,
   CardContent,
@@ -52,13 +51,30 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
-  ChatComposer,
-  ChatLog,
-  ChatRow,
-  ChatTypingRow,
-} from "@/components/patterns/chat"
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace"
+import { ChatComposer, ChatRow } from "@/components/patterns/chat"
 
 /** A course material an answer drew on, e.g. "Unit 3 slides", "p. 12". */
 export interface ChatMaterialSource {
@@ -99,10 +115,24 @@ const GROUNDING: Record<
   },
 }
 
+/** A teacher's rating of an answer. */
+export type ChatFeedback = "up" | "down"
+
 export interface ChatMessage {
   id: string
   role: "user" | "assistant"
+  /** The text. In an answer, `[1]`, `[2]`… cite its evidence in order:
+   * `sources` first, then `materials`. Each becomes a small number that
+   * opens that passage. */
   content: string
+  /** The answer is still arriving: its text grows as it streams, and its
+   * actions show once it's done. With no text yet, a shimmer says it's
+   * thinking. */
+  status?: "streaming"
+  /** The teacher's rating, with `onFeedback` (controlled when set) */
+  feedback?: ChatFeedback | null
+  /** Questions to ask next; shown under the latest answer */
+  followUps?: string[]
   timestamp?: string
   /** Transcript excerpts or groups the answer drew on, listed under its sources */
   sources?: string[]
@@ -118,15 +148,57 @@ export interface ChatMessage {
 const EVIDENCE_ROW =
   "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-relaxed wrap-anywhere text-foreground"
 
+/** One thing an answer drew on, numbered the way `[n]` cites it. */
+type Evidence =
+  | { kind: "source"; text: string; index: number }
+  | { kind: "material"; material: ChatMaterialSource }
+
+function evidenceOf(message: ChatMessage): Evidence[] {
+  return [
+    ...(message.sources ?? []).map((text, index): Evidence => ({
+      kind: "source",
+      text,
+      index,
+    })),
+    ...(message.materials ?? []).map((material): Evidence => ({
+      kind: "material",
+      material,
+    })),
+  ]
+}
+
+const CITATION = /\[(\d+)\]/g
+
+/** The answer without its `[n]` markers, e.g. to copy. */
+function plainAnswer(content: string) {
+  return content.replace(/\s?\[\d+\]/g, "")
+}
+
+function hasCitations(message: ChatMessage) {
+  const count = evidenceOf(message).length
+  return [...message.content.matchAll(CITATION)].some((match) => {
+    const n = Number(match[1])
+    return n >= 1 && n <= count
+  })
+}
+
+const EVIDENCE_NUMBER =
+  "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-sm bg-muted px-1 text-xs leading-none font-medium text-muted-foreground tabular-nums"
+
 function SourceRow({
+  number,
   source,
   onClick,
 }: {
+  number: number
   source: string
   onClick?: () => void
 }) {
   const content = (
     <>
+      <span className={cn(EVIDENCE_NUMBER, "mt-0.5")} aria-hidden>
+        {number}
+      </span>
       <MessageSquareQuoteIcon
         className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
         aria-hidden
@@ -150,12 +222,54 @@ function SourceRow({
   )
 }
 
-function MaterialRow({ material }: { material: ChatMaterialSource }) {
-  const details = [material.section, material.location]
-    .filter(Boolean)
-    .join(" · ")
+function materialDetails(material: ChatMaterialSource) {
+  return [material.section, material.location].filter(Boolean).join(" · ")
+}
+
+/** A course material's cited passage, as a popover shows it. */
+function MaterialExcerpt({ material }: { material: ChatMaterialSource }) {
+  const details = materialDetails(material)
+  return (
+    <>
+      <PopoverHeader>
+        <PopoverTitle className="text-sm wrap-anywhere">
+          {material.name}
+        </PopoverTitle>
+        {details && (
+          <PopoverDescription className="text-xs wrap-anywhere">
+            {details}
+          </PopoverDescription>
+        )}
+      </PopoverHeader>
+      {material.excerpt && (
+        // A long passage scrolls, and a scroll box must be reachable by
+        // keyboard (axe scrollable-region-focusable).
+        <blockquote
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          aria-label="Cited passage"
+          className="max-h-48 overflow-y-auto rounded-xl bg-muted px-3 py-2 text-xs leading-relaxed wrap-anywhere whitespace-pre-line text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {material.excerpt}
+        </blockquote>
+      )}
+    </>
+  )
+}
+
+function MaterialRow({
+  number,
+  material,
+}: {
+  number: number
+  material: ChatMaterialSource
+}) {
+  const details = materialDetails(material)
   const content = (
     <>
+      <span className={cn(EVIDENCE_NUMBER, "mt-0.5")} aria-hidden>
+        {number}
+      </span>
       <FileTextIcon
         className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
         aria-hidden
@@ -184,28 +298,126 @@ function MaterialRow({ material }: { material: ChatMaterialSource }) {
         align="start"
         className="w-80 gap-3"
       >
-        <PopoverHeader>
-          <PopoverTitle className="text-sm wrap-anywhere">
-            {material.name}
-          </PopoverTitle>
-          {details && (
-            <PopoverDescription className="text-xs wrap-anywhere">
-              {details}
-            </PopoverDescription>
-          )}
-        </PopoverHeader>
-        {/* A long passage scrolls, and a scroll box must be reachable by
-            keyboard (axe scrollable-region-focusable). */}
-        <blockquote
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-          tabIndex={0}
-          aria-label="Cited passage"
-          className="max-h-48 overflow-y-auto rounded-xl bg-muted px-3 py-2 text-xs leading-relaxed wrap-anywhere whitespace-pre-line text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {material.excerpt}
-        </blockquote>
+        <MaterialExcerpt material={material} />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/**
+ * A `[n]` in an answer: a small number that opens what that sentence drew on,
+ * so each claim shows its own evidence.
+ */
+function Citation({
+  number,
+  evidence,
+  onShowInTranscript,
+}: {
+  number: number
+  evidence: Evidence
+  onShowInTranscript?: () => void
+}) {
+  const name =
+    evidence.kind === "source" ? evidence.text : evidence.material.name
+  // "Show in transcript" closes the passage, which has done its job.
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        data-slot="citation"
+        aria-label={`Source ${number}: ${name}`}
+        className={cn(
+          EVIDENCE_NUMBER,
+          "ml-0.5 cursor-pointer align-text-top outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:bg-accent data-[state=open]:text-foreground"
+        )}
+      >
+        {number}
+      </PopoverTrigger>
+      <PopoverContent
+        data-slot="citation-content"
+        aria-label={`Source ${number}`}
+        align="start"
+        className="w-80 gap-3"
+      >
+        {evidence.kind === "source" ? (
+          <>
+            <PopoverHeader>
+              <PopoverTitle className="text-sm">
+                From the transcript
+              </PopoverTitle>
+            </PopoverHeader>
+            <blockquote className="rounded-xl bg-muted px-3 py-2 text-xs leading-relaxed wrap-anywhere text-foreground">
+              {evidence.text}
+            </blockquote>
+            {onShowInTranscript && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="self-start"
+                onClick={() => {
+                  setOpen(false)
+                  onShowInTranscript()
+                }}
+              >
+                Show in transcript
+              </Button>
+            )}
+          </>
+        ) : (
+          <MaterialExcerpt material={evidence.material} />
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The answer's text, with each valid `[n]` turned into a `Citation`. */
+function AnswerText({
+  message,
+  onSourceClick,
+}: {
+  message: ChatMessage
+  onSourceClick?: (message: ChatMessage, index: number) => void
+}) {
+  const evidence = evidenceOf(message)
+  const parts: React.ReactNode[] = []
+  const text = message.content
+  let last = 0
+  for (const match of text.matchAll(CITATION)) {
+    const number = Number(match[1])
+    const cited = evidence[number - 1]
+    const start = match.index ?? 0
+    if (!cited || start < last) continue
+    // The number stays on the line of the word before it and the
+    // punctuation after it, so a line never starts with ", and…".
+    const before = text.slice(last, start).replace(/\s+$/, "")
+    const wordStart = before.search(/\S+$/)
+    const word = wordStart === -1 ? "" : before.slice(wordStart)
+    const end = start + match[0].length
+    const punctuation = /^[.,;:!?)”’"']*/.exec(text.slice(end))?.[0] ?? ""
+    parts.push(wordStart === -1 ? before : before.slice(0, wordStart))
+    parts.push(
+      <span key={`${start}-${number}`} className="whitespace-nowrap">
+        {word}
+        <Citation
+          number={number}
+          evidence={cited}
+          onShowInTranscript={
+            cited.kind === "source" && onSourceClick
+              ? () => onSourceClick(message, cited.index)
+              : undefined
+          }
+        />
+        {punctuation}
+      </span>
+    )
+    last = end + punctuation.length
+  }
+  parts.push(text.slice(last))
+  return (
+    <p className="text-sm leading-relaxed wrap-anywhere text-foreground">
+      {parts}
+    </p>
   )
 }
 
@@ -225,7 +437,7 @@ function GroundingBadge({ grounding }: { grounding: ChatGrounding }) {
 
 /**
  * An answer's evidence, kept out of the way so the answer stays the thing to
- * read: one line with the count, which opens into the full list.
+ * read: one line with the count, which opens into the numbered list.
  */
 function AnswerEvidence({
   message,
@@ -234,12 +446,11 @@ function AnswerEvidence({
   message: ChatMessage
   onSourceClick?: (message: ChatMessage, index: number) => void
 }) {
-  const sources = message.sources ?? []
-  const materials = message.materials ?? []
-  const count = sources.length + materials.length
+  const evidence = evidenceOf(message)
+  const count = evidence.length
   const rootRef = React.useRef<HTMLDivElement>(null)
   return (
-    <Collapsible
+    <TraceCollapsible
       ref={rootRef}
       onOpenChange={(open) => {
         if (!open) return
@@ -251,81 +462,267 @@ function AnswerEvidence({
         )
       }}
     >
-      <CollapsibleTrigger className="group/evidence flex cursor-pointer items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+      <TraceCollapsibleTrigger className="text-xs">
         {count} {count === 1 ? "source" : "sources"}
-        <ChevronRightIcon
-          className="size-3.5 transition-transform group-data-[state=open]/evidence:rotate-90"
-          aria-hidden
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-1 flex flex-col gap-0.5 border-l border-border pl-1">
-        {sources.map((source, index) => (
-          <SourceRow
-            key={`${index}-${source}`}
-            source={source}
-            onClick={onSourceClick && (() => onSourceClick(message, index))}
-          />
-        ))}
-        {materials.map((material) => (
-          <MaterialRow
-            key={`${material.id ?? material.name}-${material.section ?? ""}-${material.location ?? ""}`}
-            material={material}
-          />
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className="mt-1 mb-0 flex flex-col gap-0.5 pl-1">
+        {evidence.map((item, i) =>
+          item.kind === "source" ? (
+            <SourceRow
+              key={`s-${item.index}`}
+              number={i + 1}
+              source={item.text}
+              onClick={
+                onSourceClick && (() => onSourceClick(message, item.index))
+              }
+            />
+          ) : (
+            <MaterialRow
+              key={`m-${item.material.id ?? item.material.name}-${item.material.section ?? ""}-${item.material.location ?? ""}`}
+              number={i + 1}
+              material={item.material}
+            />
+          )
+        )}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   )
 }
 
-const ASSISTANT_AVATAR = (
-  <Avatar size="sm" aria-hidden>
-    <AvatarFallback>
-      <SparklesIcon className="size-3 text-primary" />
-    </AvatarFallback>
-  </Avatar>
-)
+/** An icon button under an answer, named by its tooltip. */
+function AnswerAction({
+  label,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          className={cn("text-muted-foreground", className)}
+          {...props}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * Copy, ask again and thumbs up/down under a finished answer. Copy is built
+ * in; the others show when their handler is passed.
+ */
+function AnswerActions({
+  message,
+  onRegenerate,
+  onFeedback,
+}: {
+  message: ChatMessage
+  onRegenerate?: (message: ChatMessage) => void
+  onFeedback?: (message: ChatMessage, feedback: ChatFeedback | null) => void
+}) {
+  const [copied, setCopied] = React.useState(false)
+  const [feedback, setFeedback] = useControllableState<ChatFeedback | null>({
+    value: message.feedback,
+    defaultValue: null,
+    onChange: (next) => onFeedback?.(message, next),
+  })
+  React.useEffect(() => {
+    if (!copied) return
+    const timeout = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timeout)
+  }, [copied])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(plainAnswer(message.content))
+      setCopied(true)
+    } catch {
+      // No clipboard access (an insecure page, or permission denied).
+    }
+  }
+  const rate = (value: ChatFeedback) =>
+    setFeedback(feedback === value ? null : value)
+  return (
+    <TooltipProvider>
+      <div
+        data-slot="answer-actions"
+        role="group"
+        aria-label="Answer actions"
+        className="-ml-2 flex items-center"
+      >
+        {/* shadcn's order: copy, the rating, then retry */}
+        <AnswerAction label={copied ? "Copied" : "Copy"} onClick={copy}>
+          {copied ? <CheckIcon /> : <CopyIcon />}
+        </AnswerAction>
+        {onFeedback && (
+          <>
+            <AnswerAction
+              label="Good response"
+              aria-pressed={feedback === "up"}
+              onClick={() => rate("up")}
+            >
+              <ThumbsUpIcon
+                className={feedback === "up" ? "fill-current" : undefined}
+              />
+            </AnswerAction>
+            <AnswerAction
+              label="Bad response"
+              aria-pressed={feedback === "down"}
+              onClick={() => rate("down")}
+            >
+              <ThumbsDownIcon
+                className={feedback === "down" ? "fill-current" : undefined}
+              />
+            </AnswerAction>
+          </>
+        )}
+        {onRegenerate && (
+          <AnswerAction label="Ask again" onClick={() => onRegenerate(message)}>
+            <RefreshCcwIcon />
+          </AnswerAction>
+        )}
+      </div>
+    </TooltipProvider>
+  )
+}
+
+/** Questions to send in one click: the empty state's suggestions, and the
+ * follow-ups under the latest answer. */
+function SuggestionChips({
+  suggestions,
+  onSend,
+  label,
+  className,
+}: {
+  suggestions: string[]
+  onSend?: (text: string) => void
+  label: string
+  className?: string
+}) {
+  return (
+    <div
+      data-slot="suggestions"
+      role="group"
+      aria-label={label}
+      className={cn("flex flex-wrap gap-1.5", className)}
+    >
+      {suggestions.map((suggestion) => (
+        <Badge
+          key={suggestion}
+          variant="outline"
+          className="h-auto py-1 font-normal whitespace-normal hover:bg-muted"
+          asChild
+        >
+          <button type="button" onClick={() => onSend?.(suggestion)}>
+            {suggestion}
+          </button>
+        </Badge>
+      ))}
+    </div>
+  )
+}
+
+/** shadcn's "Thinking" row: a spinner and a shimmering label (e.g.
+ * "Reading the transcript"), while an answer is on its way. */
+function ThinkingLabel({ label }: { label: string }) {
+  return (
+    <Trace data-slot="thinking-label" role="status">
+      <TraceLine status="running">
+        <TraceIcon>
+          <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" />
+        </TraceIcon>
+        <TraceTitle>{label}…</TraceTitle>
+      </TraceLine>
+    </Trace>
+  )
+}
 
 function SessionChatRow({
   message,
   onMessageClick,
   onSourceClick,
+  onRegenerate,
+  onFeedback,
+  thinkingLabel,
+  showActions = true,
 }: {
   message: ChatMessage
   onMessageClick?: (message: ChatMessage) => void
   onSourceClick?: (message: ChatMessage, index: number) => void
+  onRegenerate?: (message: ChatMessage) => void
+  onFeedback?: (message: ChatMessage, feedback: ChatFeedback | null) => void
+  thinkingLabel?: string
+  showActions?: boolean
 }) {
   if (message.role === "user") {
-    return <ChatRow from="self">{message.content}</ChatRow>
+    return (
+      <ChatRow from="self" tone="muted">
+        {message.content}
+      </ChatRow>
+    )
   }
+  const streaming = message.status === "streaming"
   const hasSources = Boolean(message.sources && message.sources.length > 0)
-  // Clickable sources replace the clickable answer.
+  const hasEvidence =
+    hasSources || Boolean(message.materials && message.materials.length > 0)
+  const cited = hasCitations(message)
+  // Clickable sources replace the clickable answer, and an answer with
+  // citations holds buttons of its own.
   const clickable = Boolean(
-    message.highlight && onMessageClick && !(hasSources && onSourceClick)
+    message.highlight &&
+    onMessageClick &&
+    !(hasSources && onSourceClick) &&
+    !cited
   )
+  let body: React.ReactNode
+  if (streaming && !message.content) {
+    body = <ThinkingLabel label={thinkingLabel ?? "Reading the transcript"} />
+  } else if (clickable) {
+    body = (
+      <button
+        type="button"
+        onClick={() => onMessageClick?.(message)}
+        className="cursor-pointer rounded-md text-left text-sm leading-relaxed wrap-anywhere text-foreground underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {message.content}
+      </button>
+    )
+  } else if (cited) {
+    body = <AnswerText message={message} onSourceClick={onSourceClick} />
+  } else {
+    body = message.content
+  }
   return (
     <ChatRow
       from="other"
-      avatar={ASSISTANT_AVATAR}
       header={
         message.grounding && <GroundingBadge grounding={message.grounding} />
       }
       footer={
-        (hasSources || (message.materials && message.materials.length > 0)) && (
-          <AnswerEvidence message={message} onSourceClick={onSourceClick} />
+        !streaming &&
+        (hasEvidence || showActions) && (
+          <div className="flex flex-col gap-1.5">
+            {hasEvidence && (
+              <AnswerEvidence message={message} onSourceClick={onSourceClick} />
+            )}
+            {showActions && (
+              <AnswerActions
+                message={message}
+                onRegenerate={onRegenerate}
+                onFeedback={onFeedback}
+              />
+            )}
+          </div>
         )
       }
     >
-      {clickable ? (
-        <button
-          type="button"
-          onClick={() => onMessageClick?.(message)}
-          className="cursor-pointer rounded-md text-left text-sm leading-relaxed wrap-anywhere text-foreground underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {message.content}
-        </button>
-      ) : (
-        message.content
-      )}
+      {body}
     </ChatRow>
   )
 }
@@ -445,6 +842,12 @@ function GroundingPicker({
 /**
  * Q&A over the live transcript as a chat thread, with the question
  * input pinned to the bottom of the card.
+ *
+ * The thread keeps the teacher's place: a new question moves to the top and
+ * its answer grows below it, and scrolling up to reread doesn't jump back
+ * while an answer streams ("Scroll to end" brings it back). Finished answers
+ * get Copy, plus "Ask again" (`onRegenerate`) and a rating (`onFeedback`);
+ * the latest answer's `followUps` show under it.
  */
 function SessionChatCard({
   messages,
@@ -456,6 +859,9 @@ function SessionChatCard({
   welcomeMessage,
   onMessageClick,
   onSourceClick,
+  onRegenerate,
+  onFeedback,
+  thinkingLabel = "Reading the transcript",
   showDisclaimer = false,
   materials,
   onMaterialsClick,
@@ -469,8 +875,11 @@ function SessionChatCard({
   /** Label of the active scope, e.g. "Group 1" or "All groups" */
   scopeLabel?: string
   placeholder?: string
-  /** Shows a spinner row while the assistant is answering */
+  /** The answer hasn't started yet: shows `thinkingLabel` with a shimmer.
+   * Once text arrives, pass it as an answer with `status: "streaming"`. */
   loading?: boolean
+  /** What the shimmer says while waiting, without the ellipsis */
+  thinkingLabel?: string
   /** Suggested questions shown in the empty state */
   suggestions?: string[]
   /** Assistant greeting pinned at the top of the thread */
@@ -481,6 +890,11 @@ function SessionChatCard({
   /** Makes each of an answer's `sources` a button, e.g. to show that passage
    * in the transcript; called with the answer and the source's index */
   onSourceClick?: (message: ChatMessage, index: number) => void
+  /** Adds "Ask again" under each answer, e.g. to ask its question again */
+  onRegenerate?: (message: ChatMessage) => void
+  /** Adds thumbs up and down under each answer; called with the new rating,
+   * or `null` when it's taken back */
+  onFeedback?: (message: ChatMessage, feedback: ChatFeedback | null) => void
   /** Footer reminding that AI answers can be wrong. Not shown once the
    * row under the input has `materials` or the curriculum picker.
    * @deprecated Use `materials` and `onCurriculumChange`; the row under the
@@ -509,14 +923,12 @@ function SessionChatCard({
   const resolvedPlaceholder =
     placeholder ??
     (scopeLabel ? `Ask about ${scopeLabel}...` : "Ask about the session…")
-  const scrollRef = React.useRef<HTMLDivElement>(null)
-
-  React.useEffect(() => {
-    const viewport = scrollRef.current?.querySelector(
-      '[data-slot="scroll-area-viewport"]'
-    )
-    viewport?.scrollTo({ top: viewport.scrollHeight })
-  }, [messages.length, loading])
+  const latest = messages[messages.length - 1] as ChatMessage | undefined
+  const followUps =
+    !loading && latest?.role === "assistant" && latest.status !== "streaming"
+      ? (latest.followUps ?? [])
+      : []
+  const busy = loading || latest?.status === "streaming"
 
   return (
     <Card className={cn("flex min-h-0 flex-col", className)}>
@@ -529,67 +941,96 @@ function SessionChatCard({
         )}
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-        {/* Radix wraps the content in a `display: table` box that grows to fit
-            its widest line instead of wrapping it; keep it at the card's width. */}
-        <ScrollArea
-          ref={scrollRef}
-          className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!"
-        >
-          {messages.length === 0 && !loading && !welcomeMessage ? (
-            <Empty className="h-full">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <SparklesIcon />
-                </EmptyMedia>
-                <EmptyTitle>Ask about this session</EmptyTitle>
-                <EmptyDescription>
-                  Ask anything about what {scopeLabel ?? "your students"}{" "}
-                  {scopeLabel ? "is" : "are"} discussing.
-                </EmptyDescription>
-              </EmptyHeader>
-              {suggestions.length > 0 && (
-                <EmptyContent className="flex-row flex-wrap justify-center gap-1.5">
-                  {suggestions.map((suggestion) => (
-                    <Badge
-                      key={suggestion}
-                      variant="outline"
-                      className="h-auto py-1 font-normal whitespace-normal hover:bg-muted"
-                      asChild
+        {messages.length === 0 && !loading && !welcomeMessage ? (
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <SparklesIcon />
+              </EmptyMedia>
+              <EmptyTitle>Ask about this session</EmptyTitle>
+              <EmptyDescription>
+                Ask anything about what {scopeLabel ?? "your students"}{" "}
+                {scopeLabel ? "is" : "are"} discussing.
+              </EmptyDescription>
+            </EmptyHeader>
+            {suggestions.length > 0 && (
+              <EmptyContent>
+                <SuggestionChips
+                  label="Suggested questions"
+                  suggestions={suggestions}
+                  onSend={onSend}
+                  className="justify-center"
+                />
+              </EmptyContent>
+            )}
+          </Empty>
+        ) : (
+          <MessageScrollerProvider defaultScrollPosition="last-anchor">
+            <MessageScroller className="flex-1">
+              <MessageScrollerViewport aria-label="Questions and answers">
+                <MessageScrollerContent
+                  data-slot="chat-log"
+                  aria-label="Conversation"
+                  aria-live="polite"
+                  aria-busy={busy}
+                  className="gap-6 px-(--card-spacing) py-1"
+                >
+                  {welcomeMessage && (
+                    <MessageScrollerItem messageId="welcome">
+                      <SessionChatRow
+                        message={{
+                          id: "welcome",
+                          role: "assistant",
+                          content: welcomeMessage,
+                        }}
+                        showActions={false}
+                      />
+                    </MessageScrollerItem>
+                  )}
+                  {messages.map((message) => (
+                    <MessageScrollerItem
+                      key={message.id}
+                      messageId={message.id}
+                      // A new question moves to the top, its answer below
+                      scrollAnchor={message.role === "user"}
+                      // and slides up into place, as in shadcn's Chat
+                      className={cn(
+                        message.role === "user" &&
+                          "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"
+                      )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => onSend?.(suggestion)}
-                      >
-                        {suggestion}
-                      </button>
-                    </Badge>
+                      <SessionChatRow
+                        message={message}
+                        onMessageClick={onMessageClick}
+                        onSourceClick={onSourceClick}
+                        onRegenerate={onRegenerate}
+                        onFeedback={onFeedback}
+                        thinkingLabel={thinkingLabel}
+                      />
+                    </MessageScrollerItem>
                   ))}
-                </EmptyContent>
-              )}
-            </Empty>
-          ) : (
-            <ChatLog loading={loading} className="px-(--card-spacing) py-1">
-              {welcomeMessage && (
-                <SessionChatRow
-                  message={{
-                    id: "welcome",
-                    role: "assistant",
-                    content: welcomeMessage,
-                  }}
-                />
-              )}
-              {messages.map((message) => (
-                <SessionChatRow
-                  key={message.id}
-                  message={message}
-                  onMessageClick={onMessageClick}
-                  onSourceClick={onSourceClick}
-                />
-              ))}
-              {loading && <ChatTypingRow avatar={ASSISTANT_AVATAR} />}
-            </ChatLog>
-          )}
-        </ScrollArea>
+                  {loading && (
+                    <MessageScrollerItem messageId="thinking">
+                      <ChatRow from="other">
+                        <ThinkingLabel label={thinkingLabel} />
+                      </ChatRow>
+                    </MessageScrollerItem>
+                  )}
+                  {followUps.length > 0 && (
+                    <MessageScrollerItem messageId="follow-ups">
+                      <SuggestionChips
+                        label="Ask next"
+                        suggestions={followUps}
+                        onSend={onSend}
+                      />
+                    </MessageScrollerItem>
+                  )}
+                </MessageScrollerContent>
+              </MessageScrollerViewport>
+              <MessageScrollerButton />
+            </MessageScroller>
+          </MessageScrollerProvider>
+        )}
       </CardContent>
       <CardFooter className="flex-col items-stretch">
         <ChatComposer

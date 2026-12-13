@@ -37,6 +37,48 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
   `StudentEvidence.seconds` gives where the quote starts in the recording. `TranscriptQuote` takes
   `onPlay`. Pass it in Session review only; Live has no recording to play.
 
+- **AI answers, citations and progress (shadcn AI Elements).** New primitives `MessageScroller`,
+  `Trace`, `Message` and `Bubble` (`pnpm ui:update`; adds the `@shadcn/react` dependency).
+  - `ChatRow` (`patterns/chat`) is built on `Message` and `Bubble`, so SLAI's Q&A and Clue AI's
+    teammate chat share shadcn's chat look; its props are unchanged. Clue AI's own bubbles stay
+    `foreground`, and the teammate's proposal text uses `Bubble variant="muted"`.
+  - The Q&A now looks like shadcn's Chat: your questions in a muted bubble (`ChatRow`
+    `tone="muted"`), answers as plain text with no avatar, more room between turns, and a Trace
+    "Thinking" row (spinner and shimmer) while waiting. The actions under an answer are
+    shadcn's: Copy, Good / Bad response (filled when picked), then Ask again.
+  - `ChatComposer` is shadcn's Chat composer: a text box (Enter sends, Shift+Enter is a new
+    line) with the `toolbar` and a round ↑ send button inside it, the button grey until there's
+    something to send. New `footer` for a note under the box; Clue AI's "You have the final
+    say" note moves there.
+  - `SessionChatCard` keeps the teacher's place: a new question moves to the top with its answer
+    below, scrolling up to reread doesn't jump back, and "Scroll to end" returns.
+  - Answers cite their evidence inline: `[1]`, `[2]`… in `ChatMessage.content` (sources, then
+    materials) become numbers that open the passage, with "Show in transcript" (`onSourceClick`).
+    The sources list is numbered to match.
+  - Under a finished answer: Copy, "Ask again" (`onRegenerate`) and a rating (`onFeedback`,
+    `ChatMessage.feedback`, new `ChatFeedback` type). The latest answer's `ChatMessage.followUps`
+    show under it, one click to send.
+  - Streaming: `ChatMessage.status: "streaming"` shows an answer as it grows, its actions waiting
+    until it's done; `loading` shows a shimmer (`thinkingLabel`, "Reading the transcript…") in
+    place of the spinner. `SummaryCard` gets the same: a shimmer while `loading`, and `streaming`
+    shows the summary as it's written.
+  - New `CheckProgress` (`CheckStep`) lists a long AI job's steps; `GoalsPanel` `progress` shows it
+    while a check runs.
+  - `SaveRecordingDialog` gains a `processing` phase between upload and done: SLAI's steps
+    (`processingSteps`: transcribing, translating, matching voices, summarizing) with
+    `CheckProgress`. It can be closed, since processing runs on the server. `onOpenRecording`
+    makes "Open recording" the done step's action, with "New recording" beside it. New
+    `RecordingProcessingPanel`; `RecordingDonePanel` takes `secondaryActionLabel` /
+    `onSecondaryAction`.
+    - When a step fails (`status: "error"`), `RecordingProcessingPanel` swaps the spinner for an
+      error mark and says the recording is saved, with "Try again" (`onRetry`) and "Open
+      recording" (`onOpenRecording`); the dialog passes these as `onRetryProcessing` /
+      `onOpenRecording`. The titles are `failedTitle` / `failedDescription`.
+    - `doneNote` sets the done step's line, e.g. "Its transcript is ready." when there's no
+      summary.
+  - A citation number stays on the line of the word before it and the punctuation after it;
+    "Show in transcript" closes its popover.
+
 ### Deprecated
 
 - `SessionGoalsDialog`: renamed `SessionGoalsDrawer`. The old name still works and renders the

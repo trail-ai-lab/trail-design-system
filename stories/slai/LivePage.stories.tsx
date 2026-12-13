@@ -1,5 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, screen, waitFor, within } from "storybook/test"
 import { MessagesSquareIcon } from "lucide-react"
 
 import { ActivityPickerSheet } from "@/components/slai/activity-picker"
@@ -42,6 +43,13 @@ import { cn } from "@/lib/utils"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
 import { NewSessionWithMaterials } from "./_new-session-with-materials"
+import {
+  citedAnswer,
+  quoteLine,
+  useDemoChat,
+  useDemoCheck,
+  useDemoSummary,
+} from "./_ai-demo"
 
 const JOIN_URL =
   "https://trail.wcer.wisc.edu/slai/student-view?token=mn1pCSGtJnd0ZWC0"
@@ -312,6 +320,10 @@ const EARLIER_SUMMARIES: Record<string, SummaryVersion[]> = {
   "group-2": [],
 }
 
+const quote = quoteLine
+const G1 = GROUP_1_LINES
+const G2 = GROUP_2_LINES
+
 const CHATS: Record<string, ChatMessage[]> = {
   [ALL_GROUPS]: [
     {
@@ -323,9 +335,11 @@ const CHATS: Record<string, ChatMessage[]> = {
     {
       id: "2",
       role: "assistant",
+      // [n] cites `sources` in order, then `materials`.
       content:
-        "Group 1 — they predicted that a higher ramp is faster and have timed runs at two angles, so they can compare them. Group 2 has only timed the lowest ramp.",
+        "Group 1. Mateo predicted that a higher ramp is faster [1], and they've timed runs at two angles to compare [2]. That's the comparison the unit asks for [3]. Group 2 has only timed the lowest ramp so far [4].",
       grounding: "transcript-curriculum",
+      sources: [quote(G1[2]), quote(G1[6]), quote(G2[2])],
       materials: [
         {
           name: "Unit 3 — Energy and motion.pptx",
@@ -334,6 +348,7 @@ const CHATS: Record<string, ChatMessage[]> = {
             "A faster ball takes less time to go the same distance. Compare the times to see which ramp makes the ball faster.",
         },
       ],
+      followUps: ["What should I ask Group 2 next?", "Who hasn't spoken yet?"],
     },
   ],
   "group-1": [
@@ -346,13 +361,37 @@ const CHATS: Record<string, ChatMessage[]> = {
       id: "2",
       role: "assistant",
       content:
-        "Yes — they plan to change only the ramp's angle and time each run, so they can compare the times. Click to see where they said it.",
+        "Yes. Rosa planned to change only the ramp's angle and time each run [1], and Mateo split the jobs so each run is measured the same way [2].",
       grounding: "transcript",
-      highlight: "Let's test it with three different angles and time each run.",
+      sources: [quote(G1[3]), quote(G1[4])],
+      followUps: [
+        "Are they reading the protractor correctly?",
+        "Does everyone agree on “two times as long”?",
+      ],
     },
   ],
   "group-2": [],
 }
+
+/** The answer a new question gets: canned, cited from that scope's lines. */
+function demoAnswer(question: string, scope: string) {
+  return citedAnswer(
+    question,
+    scope === "group-2" ? G2.slice(1) : G1.slice(5, 9),
+    ["What should I ask them next?", "Summarize misconceptions"]
+  )
+}
+
+/** The steps a live goal check reports while it runs. */
+const CHECK_STEPS = [
+  { label: "Reading the transcript", detail: () => "11 lines" },
+  { label: "Matching lines to students" },
+  {
+    label: "Checking the objective and 4.OA.2 for 4 students",
+    detail: (done: boolean) => (done ? "4 of 4" : "2 of 4"),
+  },
+  { label: "Rating English on WIDA" },
+]
 
 const SLAI_SIDEBAR = <PageSidebar activeNav="live" liveSessionActive />
 
@@ -365,15 +404,14 @@ function ActiveSessionPage({
   defaultTab?: "goals" | "transcript"
 }) {
   const [tab, setTab] = React.useState(defaultTab)
-  const [checking, setChecking] = React.useState(false)
+  // A check walks through its steps (CheckProgress) before the results.
+  const check = useDemoCheck(CHECK_STEPS)
   // The session's goals, editable from the Goals tab; sample results exist
   // for the starting goals only, so editing them makes the results stale.
-  const goals = useEditableGoals({
-    onCheck: () => {
-      setChecking(true)
-      setTimeout(() => setChecking(false), 1500)
-    },
-  })
+  const goals = useEditableGoals({ onCheck: check.run })
+  // Q&A and summaries stream in; answers cite, rate and suggest follow-ups.
+  const chatFor = useDemoChat(CHATS, demoAnswer)
+  const summaryFor = useDemoSummary(SUMMARIES)
   // The Q&A & Summary panel can be hidden; the right panel (Goals,
   // Transcript) always shows.
   const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
@@ -422,13 +460,24 @@ function ActiveSessionPage({
   }>()
   const highlightedEntryId =
     highlight?.scope === scope ? highlight.entryId : undefined
-  const showSource = (message: ChatMessage) => {
-    const entry = groups
-      .filter((group) => scope === ALL_GROUPS || group.id === scope)
-      .flatMap((group) => group.entries)
-      .find((line) => line.original === message.highlight)
-    if (entry) setHighlight({ scope, entryId: entry.id })
+  // "Show in transcript" on a cited passage highlights that line.
+  const showSource = (message: ChatMessage, index: number) => {
+    const source = message.sources?.[index] ?? ""
+    const scopes = groups.filter(
+      (group) => scope === ALL_GROUPS || group.id === scope
+    )
+    for (const group of scopes) {
+      const entry = group.entries.find((line) =>
+        source.includes(line.translation ?? line.original)
+      )
+      if (entry) {
+        setTab("transcript")
+        setHighlight({ scope, entryId: entry.id })
+        return
+      }
+    }
   }
+  const summary = summaryFor(scope)
 
   return (
     <AppShell
@@ -478,18 +527,30 @@ function ActiveSessionPage({
             className="h-(--shell-panel-h) lg:h-full"
             summary={{
               scopeLabel,
-              summary: SUMMARIES[scope],
+              summary: summary.summary ?? SUMMARIES[scope],
+              loading: summary.loading,
+              streaming: summary.streaming,
               range,
               since: range === "since-checkin" ? "3:50 PM" : undefined,
               versions,
-              onRegenerate: () => setRange("whole-session"),
-              onSummarizeSinceCheckIn: () => setRange("since-checkin"),
+              onRegenerate: () => {
+                setRange("whole-session")
+                summary.summarize()
+              },
+              onSummarizeSinceCheckIn: () => {
+                setRange("since-checkin")
+                summary.summarize()
+              },
               lastCheckIn: "3:50 PM",
             }}
             chat={{
               scopeLabel,
-              messages: CHATS[scope],
-              onMessageClick: showSource,
+              ...chatFor(scope),
+              thinkingLabel:
+                scope === ALL_GROUPS
+                  ? "Reading every group's transcript"
+                  : `Reading ${scopeLabel}'s transcript`,
+              onSourceClick: showSource,
               materials: sessionMaterials.counts,
               onMaterialsClick: () => setSheet("materials"),
               curriculum,
@@ -524,7 +585,8 @@ function ActiveSessionPage({
               provisional
               checkedAt={scope === "group-1" ? "3:49 PM" : undefined}
               newLines={scope === "group-1" ? 1 : undefined}
-              loading={checking}
+              loading={check.loading}
+              progress={check.progress}
               missingSamples={scope === "group-2" ? ["Diego"] : undefined}
               {...goals.panel}
             />
@@ -665,6 +727,68 @@ export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
 export const Goals: Story = {
   render: () => <ActiveSessionPage defaultTab="goals" />,
 }
+/** Asking a question: the shimmer while SLAI reads the transcript, then
+ * the answer streams in with numbered citations; once it's done come Copy,
+ * Ask again, the rating and follow-up questions. A citation's "Show in
+ * transcript" jumps to that line. */
+export const AskAQuestion: Story = {
+  render: () => <ActiveSessionPage />,
+  play: async ({ canvas, userEvent }) => {
+    const qa = within(canvas.getByRole("log", { name: "Conversation" }))
+    await userEvent.click(
+      qa.getByRole("button", {
+        name: "Are they reading the protractor correctly?",
+      })
+    )
+    await expect(
+      await qa.findByText("Reading Group 1's transcript…")
+    ).toBeInTheDocument()
+    await waitFor(
+      () => expect(qa.getAllByRole("button", { name: "Copy" })).toHaveLength(2),
+      { timeout: 5000 }
+    )
+    await expect(
+      qa.getAllByRole("button", { name: /^Source 1:/ })
+    ).toHaveLength(2)
+  },
+}
+
+/** Checking the students again: the steps tick off as the check runs, then
+ * the results return. */
+export const CheckingGoals: Story = {
+  render: () => <ActiveSessionPage defaultTab="goals" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Check again" }))
+    const steps = await canvas.findByRole("list", { name: "Check progress" })
+    await expect(steps).toHaveTextContent("Reading the transcript")
+    await waitFor(
+      () =>
+        expect(
+          canvas.queryByRole("list", { name: "Check progress" })
+        ).toBeNull(),
+      { timeout: 5000 }
+    )
+  },
+}
+
+/** The teacher records their own voiceprint from the account menu, so their
+ * turns (Ms. Lee's, in Group 2) are known; the transcript's "Teacher" switch
+ * hides them. */
+export const TeacherVoiceprint: Story = {
+  render: () => <ActiveSessionPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Account menu" }))
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Record your voiceprint" })
+    )
+    await expect(
+      await screen.findByRole("heading", { name: "Record your voiceprint" })
+    ).toBeInTheDocument()
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  },
+}
+
 /** "Summary & Q&A" off: Goals and Transcript take the whole page. */
 export const TranscriptOnly: Story = {
   render: () => <ActiveSessionPage defaultQaVisible={false} />,

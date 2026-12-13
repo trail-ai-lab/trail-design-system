@@ -1,5 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, screen, waitFor } from "storybook/test"
 import { LanguagesIcon, ShapesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -21,6 +22,7 @@ import {
 import { useSimulatedAudioStream } from "./_simulated-audio"
 import { CLASS_LANGUAGES, PageSidebar } from "./_page-fixtures"
 import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
+import { PROCESSING_STEPS, useDemoCheck } from "./_ai-demo"
 
 const ACTIVITIES: SessionActivity[] = [
   {
@@ -52,6 +54,8 @@ function QuickRecordingPage() {
   const [state, setState] = React.useState<RecordingState>("idle")
   const [seconds, setSeconds] = React.useState(0)
   const [save, setSave] = React.useState<SaveRecordingPhase | null>(null)
+  // After upload, SLAI's processing steps tick off, then it's ready to open.
+  const processing = useDemoCheck(PROCESSING_STEPS, 700)
 
   React.useEffect(() => {
     if (state !== "recording") return
@@ -108,8 +112,14 @@ function QuickRecordingPage() {
         uploadTotalAttempts={4}
         onUpload={() => {
           setSave("uploading")
-          setTimeout(() => setSave("done"), 1800)
+          setTimeout(async () => {
+            setSave("processing")
+            await processing.run()
+            setSave((phase) => (phase === "processing" ? "done" : phase))
+          }, 1800)
         }}
+        processingSteps={processing.progress}
+        onOpenRecording={() => setSave(null)}
         onDiscard={() => setSave(null)}
         onNewRecording={() => {
           setSave(null)
@@ -141,3 +151,35 @@ export default meta
 type Story = StoryObj
 
 export const Default: Story = { render: () => <QuickRecordingPage /> }
+
+/** Saving a recording: after the upload, SLAI's processing steps tick off
+ * (transcribing, translating, matching voices, summarizing), then "Open
+ * recording". The dialog can be closed while it processes. */
+export const SaveAndProcess: Story = {
+  render: () => <QuickRecordingPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Start recording" })
+    )
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Stop recording" })
+    )
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Upload/ })
+    )
+    await expect(
+      await screen.findByRole(
+        "list",
+        { name: "Processing steps" },
+        { timeout: 4000 }
+      )
+    ).toBeInTheDocument()
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole("button", { name: "Open recording" })
+        ).toBeInTheDocument(),
+      { timeout: 6000 }
+    )
+  },
+}

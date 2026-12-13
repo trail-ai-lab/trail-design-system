@@ -1,5 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, screen, waitFor, within } from "storybook/test"
 import {
   AudioLinesIcon,
   LibraryIcon,
@@ -46,6 +47,13 @@ import { DeleteConfirmDialog } from "@/components/slai/delete-confirm-dialog"
 import { RenameDialog } from "@/components/slai/rename-dialog"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
+import {
+  citedAnswer,
+  quoteLine,
+  useDemoChat,
+  useDemoCheck,
+  useDemoSummary,
+} from "./_ai-demo"
 
 /** The shared script's lines, each with its diarized speaker's id. */
 const toEntries = (
@@ -140,18 +148,18 @@ const GROUP_1 = {
       id: "2",
       role: "assistant",
       content:
-        "All four spoke. Rosa talked the most (36% of the time) and explained in both Spanish and English; Noah talked the least (4%), only reporting a time. Next time, ask Noah to explain what the times show.",
+        "All four spoke. Rosa talked the most (36% of the time) and explained in both Spanish and English [1]; Noah talked the least (4%), only reporting a time [2]. Next time, ask Noah to explain what the times show.",
       grounding: "transcript",
+      sources: [quoteLine(GROUP_1_LINES[9]), quoteLine(GROUP_1_LINES[6])],
     },
     { id: "3", role: "user", content: "How much faster was the steeper ramp?" },
     {
       id: "4",
       role: "assistant",
       content:
-        "The run at thirty degrees took one second and the run at fifteen took two, so fifteen took two times as long. That answers the prediction question on the lab handout. Click to see where they said it.",
-      highlight:
-        "Thirty degrees took one second, so fifteen took two times as long.",
+        "The run at thirty degrees took one second and the run at fifteen took two, so fifteen took two times as long [1]. Rosa said the same in Spanish [2]. That answers the prediction question on the lab handout [3].",
       grounding: "transcript-curriculum",
+      sources: [quoteLine(GROUP_1_LINES[8]), quoteLine(GROUP_1_LINES[9])],
       materials: [
         {
           name: "Ramp lab handout (English-Spanish).docx",
@@ -159,6 +167,10 @@ const GROUP_1 = {
           excerpt:
             "Predict / Predice: Will the ball take more time or less time at 30° than at 15°? ¿La pelota tardará más o menos tiempo?",
         },
+      ],
+      followUps: [
+        "Who compared the times by adding?",
+        "What should Group 1 try next?",
       ],
     },
   ] as ChatMessage[],
@@ -192,8 +204,13 @@ const GROUP_2 = {
       id: "2",
       role: "assistant",
       content:
-        "Yes. They tested the lowest ramp first so they had something to compare to. Sofía gave the reason in Spanish; ask Diego to predict what happens on a steeper ramp.",
+        "Yes. They tested the lowest ramp first so they had something to compare to [1], and Diego timed it at about three seconds [2]. Ask Diego to predict what happens on a steeper ramp.",
       grounding: "transcript",
+      sources: [quoteLine(GROUP_2_LINES[1]), quoteLine(GROUP_2_LINES[2])],
+      followUps: [
+        "Did Diego explain his thinking?",
+        "How long did Sofía talk?",
+      ],
     },
   ] as ChatMessage[],
 }
@@ -262,8 +279,13 @@ const ALL_CHAT: ChatMessage[] = [
     id: "2",
     role: "assistant",
     content:
-      "Group 2 only timed the lowest ramp, so they need time to try a steeper one. Group 1 finished the comparison and is ready for a harder question, like predicting the time at 60° — the extension on slide 18 of Unit 3.",
+      "Group 2 only timed the lowest ramp [1], so they need time to try a steeper one. Group 1 finished the comparison [2] and is ready for a harder question, like predicting the time at 60°, the extension in Unit 3 [3].",
     grounding: "transcript-curriculum",
+    sources: [quoteLine(GROUP_2_LINES[2]), quoteLine(GROUP_1_LINES[8])],
+    followUps: [
+      "Which students spoke the least?",
+      "Where did students mix up speed and time?",
+    ],
     materials: [
       {
         name: "Unit 3 — Energy and motion.pptx",
@@ -274,6 +296,43 @@ const ALL_CHAT: ChatMessage[] = [
       },
     ],
   },
+]
+
+const SUMMARIES: Record<string, string> = {
+  [ALL_GROUPS]: ALL_SUMMARY,
+  [GROUP_1.id]: GROUP_1.summary,
+  [GROUP_2.id]: GROUP_2.summary,
+}
+
+const CHATS: Record<string, ChatMessage[]> = {
+  [ALL_GROUPS]: ALL_CHAT,
+  [GROUP_1.id]: GROUP_1.chat,
+  [GROUP_2.id]: GROUP_2.chat,
+}
+
+/** The answer a new question gets: canned, cited from that scope's lines. */
+function demoAnswer(question: string, scope: string) {
+  return citedAnswer(
+    question,
+    scope === GROUP_2.id
+      ? GROUP_2_LINES.slice(1)
+      : scope === GROUP_1.id
+        ? GROUP_1_LINES.slice(8, 10)
+        : [GROUP_1_LINES[8], GROUP_2_LINES[2]],
+    ["What should I teach next?", "Who needs follow-up?"]
+  )
+}
+
+/** The steps a check of the recording reports while it runs. */
+const CHECK_STEPS = [
+  { label: "Reading the recording's transcript", detail: () => "14 lines" },
+  { label: "Matching voices to students" },
+  {
+    label: "Checking the objective and 4.OA.2 for 4 students",
+    detail: (done: boolean) => (done ? "4 of 4" : "2 of 4"),
+  },
+  { label: "Rating English on WIDA" },
+  { label: "Finding cultural connections" },
 ]
 
 const SLAI_SIDEBAR = (
@@ -292,7 +351,12 @@ function SessionReviewPage() {
   // Sample results exist for GOAL only; another standard makes them stale.
   // The session's goals, editable after class from the Goals tab; editing
   // them makes the results stale until the students are checked again.
-  const goals = useEditableGoals()
+  // A check walks through its steps (CheckProgress) before the results.
+  const check = useDemoCheck(CHECK_STEPS)
+  const goals = useEditableGoals({ onCheck: check.run })
+  // Q&A and summaries stream in; answers cite, rate and suggest follow-ups.
+  const chatFor = useDemoChat(CHATS, demoAnswer)
+  const summaryFor = useDemoSummary(SUMMARIES)
   const [dialog, setDialog] = React.useState<
     "rename" | "delete" | "delete-group" | "materials" | null
   >(null)
@@ -309,9 +373,25 @@ function SessionReviewPage() {
   const isAll = scope === ALL_GROUPS
   const activeGroup = GROUPS.find((group) => group.id === scope)
   const scopeLabel = isAll ? "All groups" : (activeGroup?.name ?? "")
-  const summary = isAll ? ALL_SUMMARY : (activeGroup?.summary ?? "")
-  const chat = isAll ? ALL_CHAT : (activeGroup?.chat ?? [])
-  const versions = summaryVersions(scope, summary)
+  const summaryText = SUMMARIES[scope] ?? ""
+  const versions = summaryVersions(scope, summaryText)
+  const stream = summaryFor(scope)
+  const summaryProps = {
+    scopeLabel,
+    summary: stream.summary ?? summaryText,
+    loading: stream.loading,
+    streaming: stream.streaming,
+    versions,
+    onRegenerate: stream.summarize,
+  }
+  const chatProps = {
+    scopeLabel,
+    ...chatFor(scope),
+    thinkingLabel: isAll
+      ? "Reading every group's transcript"
+      : `Reading ${scopeLabel}'s transcript`,
+    ...chatMaterials,
+  }
   const hasActivity = (activeGroup?.activity.length ?? 0) > 0
   // Clicking an answer opens the Transcript tab on the line it cites.
   const [tabState, setTab] = React.useState("goals")
@@ -323,13 +403,21 @@ function SessionReviewPage() {
   }>()
   const highlightedEntryId =
     highlight?.scope === scope ? highlight.entryId : undefined
-  const showSource = (message: ChatMessage) => {
-    const entry = activeGroup?.entries.find(
-      (line) => line.original === message.highlight
-    )
-    if (!entry) return
-    setHighlight({ scope, entryId: entry.id })
-    setTab("transcript")
+  // "Show in transcript" on a cited passage opens that group's transcript
+  // on the line (from All groups, it switches to the group).
+  const showSource = (message: ChatMessage, index: number) => {
+    const source = message.sources?.[index] ?? ""
+    for (const group of GROUPS) {
+      const entry = group.entries.find((line) =>
+        source.includes(line.translation ?? line.original)
+      )
+      if (entry && (isAll || group.id === scope)) {
+        setScope(group.id)
+        setHighlight({ scope: group.id, entryId: entry.id })
+        setTab("transcript")
+        return
+      }
+    }
   }
 
   return (
@@ -413,8 +501,8 @@ function SessionReviewPage() {
           <div className="flex p-(--shell-gap) lg:h-full">
             <SummaryQaPanel
               className="h-(--shell-panel-h) flex-1 lg:h-full"
-              summary={{ scopeLabel, summary, versions }}
-              chat={{ scopeLabel, messages: chat, ...chatMaterials }}
+              summary={summaryProps}
+              chat={{ ...chatProps, onSourceClick: showSource }}
             />
           </div>
         ) : (
@@ -437,13 +525,8 @@ function SessionReviewPage() {
                 {qaVisible && (
                   <SummaryQaPanel
                     className="h-(--shell-panel-h) lg:h-full"
-                    summary={{ scopeLabel, summary, versions }}
-                    chat={{
-                      scopeLabel,
-                      messages: chat,
-                      onMessageClick: showSource,
-                      ...chatMaterials,
-                    }}
+                    summary={summaryProps}
+                    chat={{ ...chatProps, onSourceClick: showSource }}
                   />
                 )}
                 <Tabs
@@ -474,6 +557,8 @@ function SessionReviewPage() {
                         scope === "group-1" ? "Aug 21, 4:12 PM" : undefined
                       }
                       {...goals.panel}
+                      loading={check.loading}
+                      progress={check.progress}
                     />
                     {goals.dialog}
                   </TabsContent>
@@ -552,3 +637,61 @@ export default meta
 type Story = StoryObj
 
 export const Review: Story = { render: () => <SessionReviewPage /> }
+
+/** Asking about the recording: the shimmer, then a cited answer streams in;
+ * once it's done come Copy, Ask again, the rating and follow-ups. */
+export const AskAQuestion: Story = {
+  render: () => <SessionReviewPage />,
+  play: async ({ canvas, userEvent }) => {
+    const qa = within(canvas.getByRole("log", { name: "Conversation" }))
+    await userEvent.click(
+      qa.getByRole("button", { name: "What should Group 1 try next?" })
+    )
+    await expect(
+      await qa.findByText("Reading Group 1's transcript…")
+    ).toBeInTheDocument()
+    await waitFor(
+      () => expect(qa.getAllByRole("button", { name: "Copy" })).toHaveLength(3),
+      { timeout: 5000 }
+    )
+  },
+}
+
+/** A citation's "Show in transcript" opens the Transcript tab on that line;
+ * from All groups it switches to the group that said it. */
+export const ShowInTranscript: Story = {
+  render: () => <SessionReviewPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("radio", { name: /All groups/ }))
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^Source 1: Diego/ })
+    )
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Show in transcript" })
+    )
+    await waitFor(() =>
+      expect(canvas.getByRole("tab", { name: "Transcript" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      )
+    )
+  },
+}
+
+/** Checking the recording again: the steps tick off, then the results
+ * return. */
+export const CheckingGoals: Story = {
+  render: () => <SessionReviewPage />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Check again" }))
+    const steps = await canvas.findByRole("list", { name: "Check progress" })
+    await expect(steps).toHaveTextContent("Matching voices to students")
+    await waitFor(
+      () =>
+        expect(
+          canvas.queryByRole("list", { name: "Check progress" })
+        ).toBeNull(),
+      { timeout: 6000 }
+    )
+  },
+}

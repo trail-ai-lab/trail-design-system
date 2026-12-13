@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, waitFor, within } from "storybook/test"
 
 import { GoalsPanel } from "@/components/slai/goals-panel"
+import type { CheckStep } from "@/components/slai/check-progress"
 import { useEditableGoals } from "./_editable-goals"
 import {
   GOAL,
@@ -196,6 +197,41 @@ function CheckingDemo() {
 
 /** A check is running. */
 export const Checking: Story = { render: () => <CheckingDemo /> }
+
+const PROGRESS: CheckStep[] = [
+  { label: "Reading the transcript", status: "done", detail: "142 lines" },
+  { label: "Matching lines to students", status: "done" },
+  {
+    label: "Checking 7.RP.A.2 for 4 students",
+    status: "running",
+    detail: "2 of 4",
+  },
+  { label: "Rating English on WIDA", status: "pending" },
+]
+
+/** `progress` lists a running check's steps (from the pipeline's own stages),
+ * the current one shimmering. */
+export const CheckingWithProgress: Story = {
+  args: { students: [], loading: true, onCheck: () => {}, progress: PROGRESS },
+  play: async ({ canvas }) => {
+    const list = canvas.getByRole("list", { name: "Check progress" })
+    await expect(list).toHaveTextContent(
+      "Checking 7.RP.A.2 for 4 students2 of 4(in progress)"
+    )
+  },
+}
+
+/** Checking again: the steps show under the line on top, above the old
+ * results. */
+export const CheckingAgainWithProgress: Story = {
+  args: {
+    loading: true,
+    onCheck: () => {},
+    checkedAt: "3:49 PM",
+    provisional: true,
+    progress: PROGRESS,
+  },
+}
 
 /** Something changed since the results: they stay, with "Check again". */
 export const Stale: Story = {

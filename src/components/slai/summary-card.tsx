@@ -86,6 +86,7 @@ function SummaryCard({
   scopeLabel,
   summary,
   loading = false,
+  streaming = false,
   onRegenerate,
   onSummarizeSinceCheckIn,
   lastCheckIn,
@@ -106,7 +107,12 @@ function SummaryCard({
   scopeLabel?: string
   /** Generated summary text; empty shows the placeholder */
   summary?: string
+  /** A summary is being written and no text has arrived yet: a shimmer says
+   * so above placeholder lines */
   loading?: boolean
+  /** `summary` is still arriving: it shows as it grows, and the buttons wait
+   * until it's done */
+  streaming?: boolean
   /** The "Summarize" button */
   onRegenerate?: () => void
   /** Adds "Summarize since {lastCheckIn}"; needs `lastCheckIn` */
@@ -144,8 +150,9 @@ function SummaryCard({
   })
   const latestId = versions[0]?.id
   // An earlier version, while one is picked (the latest shows `summary`).
+  // A summary being written is always the one shown.
   const earlier =
-    versionId && versionId !== latestId
+    !streaming && versionId && versionId !== latestId
       ? versions.find((version) => version.id === versionId)
       : undefined
   const shownSummary = earlier?.summary ?? summary
@@ -158,8 +165,10 @@ function SummaryCard({
 
   const canSummarizeSince = Boolean(onSummarizeSinceCheckIn && lastCheckIn)
 
+  // Summarizing, with or without text yet
+  const busy = loading || streaming
   const isEmpty =
-    !loading && !shownSummary && !earlier && earlierPhases.length === 0
+    !busy && !shownSummary && !earlier && earlierPhases.length === 0
 
   return (
     <Card
@@ -179,7 +188,7 @@ function SummaryCard({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Summary history"
-                  disabled={loading}
+                  disabled={busy}
                 >
                   <HistoryIcon />
                 </Button>
@@ -220,7 +229,7 @@ function SummaryCard({
             variant="outline"
             size="sm"
             onClick={onRegenerate}
-            disabled={loading}
+            disabled={busy}
           >
             <RefreshCwIcon data-icon="inline-start" />
             Summarize
@@ -230,7 +239,7 @@ function SummaryCard({
               variant="outline"
               size="sm"
               onClick={onSummarizeSinceCheckIn}
-              disabled={loading || noNewLines}
+              disabled={busy || noNewLines}
             >
               <RefreshCwIcon data-icon="inline-start" />
               Summarize since {lastCheckIn}
@@ -257,10 +266,10 @@ function SummaryCard({
           <ScrollArea className="min-h-0 flex-1">
             <div
               aria-live="polite"
-              aria-busy={loading}
+              aria-busy={busy}
               className="px-(--card-spacing) py-1"
             >
-              {earlier && !loading && (
+              {earlier && !busy && (
                 <div
                   data-slot="summary-earlier-version"
                   className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground"
@@ -280,8 +289,15 @@ function SummaryCard({
                   </Button>
                 </div>
               )}
-              {loading ? (
+              {loading && !(streaming && summary) ? (
                 <div className="flex flex-col gap-2">
+                  <p
+                    data-slot="summary-thinking"
+                    role="status"
+                    className="shimmer text-sm text-muted-foreground motion-reduce:shimmer-none"
+                  >
+                    Summarizing what {scopeLabel ?? "the class"} discussed…
+                  </p>
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-11/12" />
                   <Skeleton className="h-4 w-3/5" />

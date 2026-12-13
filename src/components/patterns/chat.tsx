@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { CornerDownLeftIcon } from "lucide-react"
+import { ArrowUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useControllableState } from "@/lib/use-controllable-state"
@@ -9,8 +9,16 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupInput,
+  InputGroupTextarea,
 } from "@/components/ui/input-group"
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
+import {
+  Message,
+  MessageAvatar,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+} from "@/components/ui/message"
 import { Spinner } from "@/components/ui/spinner"
 
 /**
@@ -18,9 +26,10 @@ import { Spinner } from "@/components/ui/spinner"
  * partner chat — so they read as one interface:
  *
  *   ChatLog       the conversation, a polite live region
- *   ChatRow       one message: the person's own on the right in a brand
- *                 bubble; the other side on the left with an avatar, an
- *                 optional header (badges) and footer (evidence, actions)
+ *   ChatRow       one message, on shadcn's Message and Bubble: the person's
+ *                 own on the right in a brand bubble; the other side on the
+ *                 left with an avatar, an optional header (badges) and
+ *                 footer (evidence, actions)
  *   ChatTypingRow the other side is composing a reply
  *   ChatComposer  the input with a send button, and an optional row under it
  */
@@ -62,10 +71,12 @@ function ChatRow({
   /** "self" is the person using the screen */
   from: "self" | "other"
   /**
-   * The person's own bubble: brand color, or "neutral" where the brand color
-   * already means something else (e.g. Clue AI, where red is "Hallucination")
+   * The person's own bubble: "muted" (shadcn's Chat: grey, so the answers
+   * stay the thing to read), brand color, or "neutral" (foreground) where
+   * the brand color already means something else (e.g. Clue AI, where red
+   * is "Hallucination")
    */
-  tone?: "primary" | "neutral"
+  tone?: "primary" | "neutral" | "muted"
   /** Put the other side's text in a muted bubble, like a character speaking */
   bubble?: boolean
   /** The other side's avatar (ignored for "self") */
@@ -75,56 +86,68 @@ function ChatRow({
   /** Under the message, e.g. sources or actions */
   footer?: React.ReactNode
   className?: string
-  /** The message: a string, or your own element (e.g. a button) */
+  /** The message: text goes in a bubble; your own element (e.g. an answer
+   * with citations, or a card) renders as it is */
   children: React.ReactNode
 }) {
-  if (from === "self") {
-    return (
-      <div
-        data-slot="chat-row"
-        data-from="self"
-        className={cn("flex flex-col items-end gap-1.5", className)}
-      >
-        {header}
-        <div
-          className={cn(
-            "max-w-5/6 rounded-2xl px-3.5 py-2 text-sm leading-relaxed wrap-anywhere",
-            tone === "primary"
-              ? "bg-primary text-primary-foreground"
-              : "bg-foreground text-background"
-          )}
-        >
-          {children}
-        </div>
-        {footer}
-      </div>
-    )
-  }
+  const self = from === "self"
+  const variant = self
+    ? tone === "muted"
+      ? "muted"
+      : "default"
+    : bubble
+      ? "muted"
+      : "ghost"
   return (
-    <div
+    <Message
       data-slot="chat-row"
-      data-from="other"
-      className={cn("flex gap-3", className)}
+      data-from={from}
+      align={self ? "end" : "start"}
+      className={cn("gap-3", className)}
     >
-      {avatar}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {header}
+      {!self && avatar && (
+        // Answers run long, so the avatar sits by their first line rather
+        // than shadcn's default, the last.
+        <MessageAvatar className="min-w-0 self-start bg-transparent group-has-data-[slot=message-footer]/message:translate-y-0">
+          {avatar}
+        </MessageAvatar>
+      )}
+      <MessageContent className="gap-2">
+        {header && (
+          <MessageHeader className="px-0 font-normal">{header}</MessageHeader>
+        )}
         {typeof children === "string" ? (
-          <p
+          <Bubble
+            variant={variant}
+            align={self ? "end" : "start"}
             className={cn(
-              "text-sm leading-relaxed wrap-anywhere text-foreground",
-              bubble &&
-                "self-start rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-pretty"
+              self && "max-w-5/6",
+              // Clue AI keeps red for "Hallucination": your own bubble is
+              // foreground there.
+              self &&
+                tone === "neutral" &&
+                "*:data-[slot=bubble-content]:bg-foreground *:data-[slot=bubble-content]:text-background"
             )}
           >
-            {children}
-          </p>
+            <BubbleContent
+              className={cn(
+                "wrap-anywhere",
+                bubble && !self && "px-4 py-3 text-pretty"
+              )}
+            >
+              {children}
+            </BubbleContent>
+          </Bubble>
         ) : (
           children
         )}
-        {footer}
-      </div>
-    </div>
+        {footer && (
+          <MessageFooter className="px-0 font-normal text-foreground">
+            {footer}
+          </MessageFooter>
+        )}
+      </MessageContent>
+    </Message>
   )
 }
 
@@ -163,6 +186,7 @@ function ChatComposer({
   sendLabel = "Send message",
   leading,
   toolbar,
+  footer,
   className,
 }: {
   value?: string
@@ -176,8 +200,11 @@ function ChatComposer({
   sendLabel?: string
   /** Above the input, e.g. what the message is about */
   leading?: React.ReactNode
-  /** The row under the input */
+  /** Inside the box, under the text, left of the send button: e.g. what
+   * answers draw on */
   toolbar?: React.ReactNode
+  /** Under the box, e.g. a note about who decides */
+  footer?: React.ReactNode
   className?: string
 }) {
   const [value, setValue] = useControllableState({
@@ -185,6 +212,7 @@ function ChatComposer({
     defaultValue,
     onChange: onValueChange,
   })
+  const canSend = Boolean(value.trim()) && !disabled
   const submit = () => {
     if (!value.trim() || disabled) return
     onSend?.(value.trim())
@@ -197,34 +225,58 @@ function ChatComposer({
       className={cn("flex flex-col items-stretch gap-1.5", className)}
     >
       {leading}
+      {/* shadcn's Chat composer: a text box with its toolbar and the send
+          button inside, under the text. Enter sends; Shift+Enter is a new
+          line. */}
       <InputGroup data-disabled={disabled || undefined}>
-        <InputGroupInput
+        <InputGroupTextarea
           placeholder={placeholder}
+          aria-label={placeholder ?? "Message"}
           value={value}
           disabled={disabled}
+          rows={1}
+          className="max-h-40 min-h-12"
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") submit()
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault()
+              submit()
+            }
           }}
         />
-        <InputGroupAddon align="inline-end">
+        <InputGroupAddon
+          align="block-end"
+          className="gap-2 pt-1 text-xs text-muted-foreground"
+        >
+          {toolbar && (
+            <div
+              data-slot="chat-composer-toolbar"
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+            >
+              {toolbar}
+            </div>
+          )}
+          {/* Grey until there's something to send, not faded red: the brand
+              color is for an action that can be taken. */}
           <InputGroupButton
-            size="icon-xs"
+            variant={canSend ? "default" : "secondary"}
+            size="icon-sm"
             aria-label={sendLabel}
-            disabled={disabled || !value.trim()}
+            disabled={!canSend}
             onClick={submit}
+            className="ml-auto disabled:opacity-100"
           >
-            <CornerDownLeftIcon />
+            <ArrowUpIcon />
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      {toolbar && (
-        <div
-          data-slot="chat-composer-toolbar"
-          className="flex min-h-6 items-center gap-2 pl-1 text-xs text-muted-foreground"
+      {footer && (
+        <p
+          data-slot="chat-composer-footer"
+          className="px-1 text-xs text-muted-foreground"
         >
-          {toolbar}
-        </div>
+          {footer}
+        </p>
       )}
     </div>
   )

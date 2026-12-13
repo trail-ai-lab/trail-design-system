@@ -1,5 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, screen, waitFor, within } from "storybook/test"
 import { AudioLinesIcon, MessagesSquareIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -10,7 +11,9 @@ import { AppShell } from "@/components/slai/app-shell"
 import { AudioPlayerCard } from "@/components/slai/audio-player-card"
 import type { DiarizationState } from "@/components/slai/diarization-panel"
 import type { RecordedEntry } from "@/components/slai/recorded-transcript-card"
+import type { ChatMessage } from "@/components/slai/session-chat"
 import { SummaryQaPanel } from "@/components/slai/summary-qa-panel"
+import { useDemoChat, useDemoSummary } from "./_ai-demo"
 import { PageSidebar } from "./_page-fixtures"
 import { ReviewTranscript, ViewLanguagePicker } from "./_review-parts"
 
@@ -44,6 +47,43 @@ const ENTRIES: RecordedEntry[] = [
   },
 ]
 
+const NAMES: Record<string, string> = { "1": "Liam", "2": "Diego" }
+
+/** How an answer quotes a line: "Speaker: “line”" (in English). */
+const quote = (entry: RecordedEntry) =>
+  `${NAMES[entry.speakerId ?? ""]}: “${entry.translation ?? entry.original}”`
+
+const SCOPE = "recording"
+
+const CHAT: ChatMessage[] = [
+  {
+    id: "1",
+    role: "user",
+    content: "Did they agree on why the angle matters?",
+  },
+  {
+    id: "2",
+    role: "assistant",
+    // [n] cites `sources` in order.
+    content:
+      "Mostly. Liam asked whether the angle changes the speed [1], and Diego answered that a bigger angle makes the cart go down faster [2]. They didn't say why yet, so ask what pulls the cart down the slope.",
+    grounding: "transcript",
+    sources: [quote(ENTRIES[0]), quote(ENTRIES[1])],
+    followUps: ["Who talked the most?", "What did they plan to measure?"],
+  },
+]
+
+/** The answer a new question gets: canned, cited from the recording. */
+function demoAnswer(question: string): Omit<ChatMessage, "id"> {
+  return {
+    role: "assistant",
+    grounding: "transcript",
+    content: `Here's what I found about “${question}”. Diego said a bigger angle makes the cart go down faster [1], and Liam suggested timing it with the stopwatch three times [2].`,
+    sources: [quote(ENTRIES[1]), quote(ENTRIES[2])],
+    followUps: ["What should they try next?", "Did Diego explain in English?"],
+  }
+}
+
 /**
  * Review of a saved recording (the sidebar's "Recordings"): its audio,
  * Summary & Q&A on the left and the transcript on the right — the session
@@ -59,6 +99,18 @@ function RecordingPage({
 }) {
   const [qaVisible, setQaVisible] = React.useState(true)
   const [audioVisible, setAudioVisible] = React.useState(true)
+  // Q&A and the summary stream in; answers cite, rate and suggest follow-ups.
+  const chat = useDemoChat({ [SCOPE]: CHAT }, demoAnswer)(SCOPE)
+  const summary = useDemoSummary({ [SCOPE]: SUMMARY })(SCOPE)
+  // "Show in transcript" on a cited line highlights it.
+  const [highlightedEntryId, setHighlightedEntryId] = React.useState<string>()
+  const showSource = (message: ChatMessage, index: number) => {
+    const source = message.sources?.[index] ?? ""
+    const entry = ENTRIES.find((line) =>
+      source.includes(line.translation ?? line.original)
+    )
+    if (entry) setHighlightedEntryId(entry.id)
+  }
   return (
     <AppShell
       sidebar={<PageSidebar activeSource={RECORDING} />}
@@ -103,10 +155,18 @@ function RecordingPage({
             {qaVisible && (
               <SummaryQaPanel
                 className="h-(--shell-panel-h) lg:h-full"
-                summary={{ summary: SUMMARY }}
+                summary={{
+                  summary: summary.summary ?? SUMMARY,
+                  loading: summary.loading,
+                  streaming: summary.streaming,
+                  onRegenerate: summary.summarize,
+                }}
                 chat={{
-                  messages: [],
+                  ...chat,
                   welcomeMessage: "Hi, how can I help you today?",
+                  placeholder: "Ask about this recording…",
+                  thinkingLabel: "Reading the recording's transcript",
+                  onSourceClick: showSource,
                 }}
               />
             )}
@@ -137,6 +197,7 @@ function RecordingPage({
                   students={["Liam", "Diego", "Mateo"]}
                   defaultShowSpeakers={showSpeakers}
                   defaultState={speakers}
+                  highlightedEntryId={highlightedEntryId}
                 />
               </TabsContent>
             </Tabs>
@@ -178,4 +239,48 @@ export const Speakers: Story = { args: { showSpeakers: true } }
 /** Speakers not analyzed yet. */
 export const SpeakersIdle: Story = {
   args: { showSpeakers: true, speakers: "idle" },
+}
+
+/** Asking about the recording: the shimmer, then a cited answer streams in;
+ * once it's done come Copy, Ask again, the rating and follow-ups. A
+ * citation's "Show in transcript" highlights its line. */
+export const AskAQuestion: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const qa = within(canvas.getByRole("log", { name: "Conversation" }))
+    await userEvent.click(
+      qa.getByRole("button", { name: "Who talked the most?" })
+    )
+    await expect(
+      await qa.findByText("Reading the recording's transcript…")
+    ).toBeInTheDocument()
+    await waitFor(
+      () => expect(qa.getAllByRole("button", { name: "Copy" })).toHaveLength(2),
+      { timeout: 5000 }
+    )
+    await userEvent.click(
+      qa.getAllByRole("button", { name: /^Source 1: Diego/ })[0]
+    )
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Show in transcript" })
+    )
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  },
+}
+
+/** Summarize writes the summary again: a shimmer, then it streams in. */
+export const Summarize: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: "Summary" }))
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Summarize" })
+    )
+    await expect(
+      await canvas.findByText("Summarizing what the class discussed…")
+    ).toBeInTheDocument()
+    await waitFor(
+      () =>
+        expect(canvas.getByRole("button", { name: "Summarize" })).toBeEnabled(),
+      { timeout: 6000 }
+    )
+  },
 }

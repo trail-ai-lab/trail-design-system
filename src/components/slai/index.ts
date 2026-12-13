@@ -77,6 +77,7 @@ export {
   type ChatMessage,
   type ChatMaterialSource,
   type ChatGrounding,
+  type ChatFeedback,
 } from "./session-chat"
 
 // Post-session (review) components
@@ -126,6 +127,7 @@ export { DiarizationPanel, type DiarizationState } from "./diarization-panel"
 export {
   RecordingReadyPanel,
   RecordingUploadingPanel,
+  RecordingProcessingPanel,
   RecordingDonePanel,
   UploadErrorPanel,
 } from "./recording-panels"
@@ -228,6 +230,7 @@ export {
   type GoalsPanelGoal,
   type LegacyGoalsPanelGoal,
 } from "./goals-panel"
+export { CheckProgress, type CheckStep } from "./check-progress"
 export { ProgressChart } from "./progress-chart"
 export {
   SessionEvidenceCard,

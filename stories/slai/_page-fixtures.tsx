@@ -1,4 +1,10 @@
+import * as React from "react"
+
 import type { LanguageSettingsValue } from "@/components/slai/language-settings-form"
+import {
+  VoiceprintRecordDialog,
+  type VoiceprintRecordStatus,
+} from "@/components/slai/voiceprint-record-dialog"
 import {
   SlaiSidebar,
   type SlaiNavId,
@@ -57,6 +63,53 @@ export const SIDEBAR_USER = {
 }
 
 /**
+ * "Record your voiceprint" from the account menu: a pretend recording that
+ * counts up, so the teacher variant can be clicked through on any page.
+ */
+function useTeacherVoiceprint() {
+  const [open, setOpen] = React.useState(false)
+  const [status, setStatus] = React.useState<VoiceprintRecordStatus>("idle")
+  const [seconds, setSeconds] = React.useState(0)
+  const [hasVoiceprint, setHasVoiceprint] = React.useState(false)
+  React.useEffect(() => {
+    if (status !== "recording") return
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [status])
+  const reset = () => {
+    setStatus("idle")
+    setSeconds(0)
+  }
+  return {
+    hasVoiceprint,
+    openDialog: () => {
+      reset()
+      setOpen(true)
+    },
+    dialog: (
+      <VoiceprintRecordDialog
+        variant="teacher"
+        name={SIDEBAR_USER.name}
+        open={open}
+        onOpenChange={setOpen}
+        status={status}
+        seconds={seconds}
+        onStart={() => setStatus("recording")}
+        onStop={() => setStatus("recorded")}
+        onRetake={reset}
+        onSave={() => {
+          setStatus("saving")
+          window.setTimeout(() => {
+            setHasVoiceprint(true)
+            setOpen(false)
+          }, 600)
+        }}
+      />
+    ),
+  }
+}
+
+/**
  * The one sidebar every SLAI page story renders. Pass what's active; never
  * fork the data per page, or the stories drift apart.
  */
@@ -96,22 +149,28 @@ export function PageSidebar({
         session.name === activeSession?.session,
     })),
   }))
+  const voiceprint = useTeacherVoiceprint()
   return (
-    <SlaiSidebar
-      classes={classes}
-      sources={SOURCES}
-      user={SIDEBAR_USER}
-      activeNav={activeNav}
-      liveSessionActive={liveSessionActive}
-      activeSource={activeSource}
-      defaultOpenClass={
-        activeSession?.className ??
-        activeMaterials ??
-        activeRoster ??
-        CLASS_NAME
-      }
-      onDownload={() => {}}
-      onLogout={() => {}}
-    />
+    <>
+      <SlaiSidebar
+        classes={classes}
+        sources={SOURCES}
+        user={SIDEBAR_USER}
+        activeNav={activeNav}
+        liveSessionActive={liveSessionActive}
+        activeSource={activeSource}
+        defaultOpenClass={
+          activeSession?.className ??
+          activeMaterials ??
+          activeRoster ??
+          CLASS_NAME
+        }
+        onDownload={() => {}}
+        onRecordVoiceprint={voiceprint.openDialog}
+        hasVoiceprint={voiceprint.hasVoiceprint}
+        onLogout={() => {}}
+      />
+      {voiceprint.dialog}
+    </>
   )
 }

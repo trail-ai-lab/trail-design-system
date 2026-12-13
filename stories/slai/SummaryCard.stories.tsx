@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect } from "storybook/test"
 
 import {
   SummaryCard,
@@ -50,8 +51,30 @@ export const AllGroups: Story = {
   },
 }
 
+/** Before any text arrives, a shimmer says what's happening. */
 export const Loading: Story = {
   args: { scopeLabel: "Group 1", loading: true },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText("Summarizing what Group 1 discussed…")
+    ).toBeInTheDocument()
+  },
+}
+
+/** `streaming`: the summary shows as it's written; Summarize waits. */
+export const Streaming: Story = {
+  args: {
+    scopeLabel: "Group 1",
+    streaming: true,
+    onRegenerate: () => {},
+    summary:
+      "Group 1 is testing how ramp angle affects ball speed. They connected steeper ramps",
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Summarize" })
+    ).toBeDisabled()
+  },
 }
 
 /** After a check-in, a second button summarizes what was said since. */
