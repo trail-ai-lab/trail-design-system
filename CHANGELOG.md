@@ -3,7 +3,9 @@
 All notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org);
 see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
-## Unreleased
+## 3.16.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.16.0`.
 
 ### Minor Changes
 
