@@ -10,7 +10,6 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -31,6 +30,7 @@ import {
 import {
   StudentInsightCard,
   studentCardId,
+  type StudentEvidence,
   type StudentInsight,
 } from "@/components/slai/student-insight-card"
 
@@ -90,12 +90,13 @@ function joinNames(names: string[]) {
 }
 
 /**
- * Each student's progress on the session's goals: the class overview on top,
- * then the session goals (the teacher's objective, each standard, WIDA and
- * cultural connections, each with its tally when students have those
- * results), then a card per student with anyone below the bar first.
- * `onEditGoals` adds an edit button to "Session goals" that opens
- * `SessionGoalsDialog`, so goals can be changed during or after class and
+ * Each student's progress on the session's goals: when the results were
+ * checked and "Check again" on top, then the class overview, a card per
+ * student with anyone below the bar first, and last the session goals (the
+ * teacher's objective, each standard, WIDA and cultural connections, each
+ * with its tally when students have those results).
+ * `onEditGoals` adds an "Edit goals" button to "Session goals" that opens
+ * `SessionGoalsDrawer`, so goals can be changed during or after class and
  * the students checked again. With several standards (`goals`),
  * the overview has a column per standard, the goal card a tally per
  * standard, and each student's card a verdict per standard (from
@@ -104,9 +105,8 @@ function joinNames(names: string[]) {
  * group has said so far).
  *
  * Without results it shows why (`blocked`) or a "Check students" button
- * (`onCheck`). `provisional` marks Live results: a "Live · provisional"
- * badge, and a footer saying when they were checked and how many lines came
- * in since (`newLines`).
+ * (`onCheck`). `provisional` marks Live results: the line on top says when
+ * they were checked and how many lines came in since (`newLines`).
  */
 function GoalsPanel({
   students,
@@ -126,6 +126,7 @@ function GoalsPanel({
   newLines,
   provisional = false,
   missingSamples = [],
+  onPlayEvidence,
   className,
 }: {
   /** Students with results; empty before the first check */
@@ -143,9 +144,9 @@ function GoalsPanel({
   /** The session rates English learners on WIDA: listed as a goal before
    * any results */
   widaChecks?: boolean
-  /** Adds an edit button to "Session goals"; open `SessionGoalsDialog` */
+  /** Adds "Edit goals" to "Session goals"; open `SessionGoalsDrawer` */
   onEditGoals?: () => void
-  /** @deprecated Use `onEditGoals` with `SessionGoalsDialog`, which edits
+  /** @deprecated Use `onEditGoals` with `SessionGoalsDrawer`, which edits
    * every goal the way the new session form sets them. */
   standardPicker?: React.ReactNode
   /** Group-level note shown above the results */
@@ -167,6 +168,9 @@ function GoalsPanel({
   /** Names of students without a voice sample: their lines aren't named,
    * so they get no verdict */
   missingSamples?: string[]
+  /** Adds a play button beside each quote's time in the students' cards.
+   * Session review only: Live has no recording to play yet. */
+  onPlayEvidence?: (evidence: StudentEvidence, student: StudentInsight) => void
   className?: string
 }) {
   const goalList = React.useMemo(() => {
@@ -273,11 +277,41 @@ function GoalsPanel({
       )}
 
       {hasResults && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            {provisional
+              ? [
+                  checkedAt && `Checked at ${checkedAt}`,
+                  newLines
+                    ? `${newLines} new ${newLines === 1 ? "line" : "lines"} since`
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") + (checkedAt || newLines ? "." : "")
+              : `AI-generated${checkedAt ? ` ${checkedAt}` : ""}. Check it against the recording before acting on it.`}
+          </span>
+          {onCheck && !stale && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              onClick={onCheck}
+              disabled={loading}
+            >
+              {loading ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <RefreshCwIcon data-icon="inline-start" />
+              )}
+              {loading ? "Checking…" : "Check again"}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {hasResults && (
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <SectionLabel>Class overview</SectionLabel>
-            {provisional && <Badge variant="outline">Live · provisional</Badge>}
-          </div>
+          <SectionLabel>Class overview</SectionLabel>
           <ClassOverviewGrid
             standardLabel={standardLabel}
             standardCodes={several ? codes : undefined}
@@ -348,9 +382,9 @@ function GoalsPanel({
             </EmptyMedia>
             <EmptyTitle>
               {onCheck && codes.length > 0
-                ? `Check students against ${joinNames(codes)}`
+                ? `Search for evidence of ${joinNames(codes)}`
                 : onCheck && goalCount > 0
-                  ? "Check students against the session goals"
+                  ? "Search for evidence of the session goals"
                   : "No goals yet"}
             </EmptyTitle>
             <EmptyDescription>
@@ -367,6 +401,30 @@ function GoalsPanel({
         </Empty>
       ) : null}
 
+      {hasResults && (
+        <>
+          <section className="flex flex-col gap-3">
+            <SectionLabel>Students</SectionLabel>
+            <div className="flex flex-col gap-2">
+              {sorted.map((student) => (
+                <StudentInsightCard
+                  key={student.id}
+                  student={student}
+                  standardLabel={standardLabel}
+                  standardCode={several ? undefined : codes[0]}
+                  open={shownOpen.has(student.id)}
+                  onOpenChange={(open) => setOpen(student.id, open)}
+                  onPlayEvidence={
+                    onPlayEvidence &&
+                    ((evidence) => onPlayEvidence(evidence, student))
+                  }
+                />
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
       {(goalCount > 0 || onEditGoals) && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -374,13 +432,9 @@ function GoalsPanel({
               {goalCount > 1 ? "Session goals" : "Session goal"}
             </SectionLabel>
             {onEditGoals && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Edit session goals"
-                onClick={onEditGoals}
-              >
-                <PencilIcon />
+              <Button size="sm" variant="outline" onClick={onEditGoals}>
+                <PencilIcon data-icon="inline-start" />
+                Edit goals
               </Button>
             )}
           </div>
@@ -414,58 +468,6 @@ function GoalsPanel({
             Applies to every group in this session.
           </p>
         </section>
-      )}
-
-      {hasResults && (
-        <>
-          <section className="flex flex-col gap-3">
-            <SectionLabel>Students</SectionLabel>
-            <div className="flex flex-col gap-2">
-              {sorted.map((student) => (
-                <StudentInsightCard
-                  key={student.id}
-                  student={student}
-                  standardLabel={standardLabel}
-                  standardCode={several ? undefined : codes[0]}
-                  open={shownOpen.has(student.id)}
-                  onOpenChange={(open) => setOpen(student.id, open)}
-                />
-              ))}
-            </div>
-          </section>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>
-              {provisional
-                ? [
-                    checkedAt && `Checked at ${checkedAt}`,
-                    newLines
-                      ? `${newLines} new ${newLines === 1 ? "line" : "lines"} since`
-                      : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") +
-                  `${checkedAt || newLines ? ". " : ""}Final results come from the recording after upload.`
-                : `AI-generated${checkedAt ? ` ${checkedAt}` : ""}. Check it against the recording before acting on it.`}
-            </span>
-            {onCheck && !stale && (
-              <Button
-                size="sm"
-                variant={provisional && newLines ? "outline" : "ghost"}
-                className="ml-auto"
-                onClick={onCheck}
-                disabled={loading}
-              >
-                {loading ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <RefreshCwIcon data-icon="inline-start" />
-                )}
-                {loading ? "Checking…" : "Check again"}
-              </Button>
-            )}
-          </div>
-        </>
       )}
     </div>
   )

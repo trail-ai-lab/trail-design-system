@@ -24,13 +24,13 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  SideDrawer,
+  SideDrawerContent,
+  SideDrawerHeader,
+  SideDrawerBody,
+} from "@/components/patterns/side-drawer"
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 
 /**
@@ -168,17 +168,17 @@ function InviteStudentsSheet({
 }) {
   const voiceSwitchId = React.useId()
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <SideDrawer open={open} onOpenChange={onOpenChange}>
       {children}
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle className="font-heading">Invite students</SheetTitle>
-          <SheetDescription>
+      <SideDrawerContent>
+        <SideDrawerHeader>
+          <DrawerTitle>Invite students</DrawerTitle>
+          <DrawerDescription>
             Share the link or have students scan the QR code to join this
             session.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6">
+          </DrawerDescription>
+        </SideDrawerHeader>
+        <SideDrawerBody>
           <InvitePanel
             joinUrl={joinUrl}
             onGenerateNewLink={onGenerateNewLink}
@@ -208,9 +208,9 @@ function InviteStudentsSheet({
               />
             </Field>
           )}
-        </div>
-      </SheetContent>
-    </Sheet>
+        </SideDrawerBody>
+      </SideDrawerContent>
+    </SideDrawer>
   )
 }
 

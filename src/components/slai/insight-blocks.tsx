@@ -1,21 +1,31 @@
+import { PlayIcon } from "lucide-react"
+
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemMedia } from "@/components/ui/item"
 import { SectionLabel } from "@/components/patterns/section-label"
 
 /**
  * A student's words pulled from the transcript, with an optional translation
- * for non-English speech. Used in insight and evidence cards.
+ * for non-English speech, and with `onPlay` a button to hear it. Used in
+ * insight and evidence cards.
  */
 function TranscriptQuote({
   label,
   quote,
   translation,
+  onPlay,
+  playLabel = "Play",
   className,
 }: {
-  /** Attribution line, e.g. "Mei said" */
+  /** Attribution line, e.g. "Mei said" or "Spanish · 4:12" */
   label?: string
   quote: string
   translation?: string
+  /** Adds a play button beside the label, to hear the quote */
+  onPlay?: () => void
+  /** The play button's accessible name, e.g. "Play from 4:12" */
+  playLabel?: string
   className?: string
 }) {
   return (
@@ -26,10 +36,24 @@ function TranscriptQuote({
         className
       )}
     >
-      {label && (
-        <SectionLabel asChild>
-          <p>{label}</p>
-        </SectionLabel>
+      {(label || onPlay) && (
+        <div className="flex items-center gap-1">
+          {label && (
+            <SectionLabel asChild>
+              <p>{label}</p>
+            </SectionLabel>
+          )}
+          {onPlay && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={playLabel}
+              onClick={onPlay}
+            >
+              <PlayIcon />
+            </Button>
+          )}
+        </div>
       )}
       <p className="text-sm italic">&ldquo;{quote}&rdquo;</p>
       {translation && (

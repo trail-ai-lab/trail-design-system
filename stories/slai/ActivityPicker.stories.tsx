@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { SheetTrigger } from "@/components/ui/sheet"
+import { DrawerTrigger } from "@/components/ui/drawer"
 import {
   ActivityPicker,
   ActivityPickerSheet,
@@ -86,12 +86,12 @@ export const InSheet: Story = {
         value={value}
         onValueChange={setValue}
       >
-        <SheetTrigger asChild>
+        <DrawerTrigger asChild>
           <Button variant="outline">
             <PlusIcon data-icon="inline-start" />
             Add activity
           </Button>
-        </SheetTrigger>
+        </DrawerTrigger>
       </ActivityPickerSheet>
     )
   },

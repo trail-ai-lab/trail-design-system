@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect } from "storybook/test"
+import { expect, fn, within } from "storybook/test"
 
 import { StudentInsightCard } from "@/components/slai/student-insight-card"
 import { INSIGHTS, LEGACY_INSIGHTS, MULTI_INSIGHTS } from "./_student-fixtures"
@@ -86,9 +86,20 @@ export const NoAcademicLanguage: Story = {
 
 export const Collapsed: Story = { args: { student: INSIGHTS[2] } }
 
-/** A WIDA level shows beside the standard's when it's rated too. */
+/** A WIDA level shows beside the standard's when it's rated too, with what
+ * stood out in their English on hover, like the objective's and the
+ * standard's reasoning. Open, the WIDA section has the same reasoning and
+ * each criterion's. */
 export const WithWida: Story = {
   args: { student: INSIGHTS[2], defaultOpen: true },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByText("WIDA · 4.2 Expanding"))
+    await expect(
+      await within(
+        canvas.getByText("WIDA · 4.2 Expanding").ownerDocument.body
+      ).findByRole("tooltip")
+    ).toHaveTextContent("WIDA reasoning")
+  },
 }
 
 /** An English learner's WIDA level, shown neutrally (a level, not a
@@ -172,5 +183,22 @@ export const LegacyNativeEnglish: Story = {
   args: { student: LEGACY_INSIGHTS[1] },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Native English")).toBeVisible()
+  },
+}
+
+/** Session review: `onPlayEvidence` adds a play button beside each quote's
+ * time (goals, WIDA criteria, cultural connections); the app plays the
+ * recording from `evidence.seconds`. Not in Live, where there's no
+ * recording yet. */
+export const PlayEvidence: Story = {
+  args: {
+    student: MULTI_INSIGHTS[2],
+    defaultOpen: true,
+    onPlayEvidence: fn(),
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    const [first] = canvas.getAllByRole("button", { name: /^Play from / })
+    await userEvent.click(first)
+    await expect(args.onPlayEvidence).toHaveBeenCalledTimes(1)
   },
 }

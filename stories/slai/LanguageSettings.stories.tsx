@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { LanguagesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { SheetTrigger } from "@/components/ui/sheet"
+import { DrawerTrigger } from "@/components/ui/drawer"
 import {
   LanguageSettingsForm,
   defaultLanguageSettings,
@@ -102,12 +102,12 @@ export const TranscriptionDisabled: Story = {
 export const InSheet: Story = {
   render: () => (
     <LanguageSettingsSheet>
-      <SheetTrigger asChild>
+      <DrawerTrigger asChild>
         <Button variant="outline">
           <LanguagesIcon data-icon="inline-start" />
           Language
         </Button>
-      </SheetTrigger>
+      </DrawerTrigger>
     </LanguageSettingsSheet>
   ),
 }

@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import type { GoalsPanel } from "@/components/slai/goals-panel"
-import { SessionGoalsDialog } from "@/components/slai/session-goals-dialog"
+import { SessionGoalsDrawer } from "@/components/slai/session-goals-drawer"
 import {
   sessionGoalsResult,
   type SessionGoalsResult,
@@ -47,7 +47,7 @@ const keyOf = (goals: SessionGoalsResult) => JSON.stringify(goals)
 /**
  * A session's goals as a page story keeps them: `GoalsPanel` props (the
  * goals, the edit button, "changed since these results" once they're
- * edited) and the `SessionGoalsDialog` that edits them. Checking again
+ * edited) and the `SessionGoalsDrawer` that edits them. Checking again
  * clears the stale note.
  */
 export function useEditableGoals({ onCheck }: { onCheck?: () => void } = {}) {
@@ -90,7 +90,7 @@ export function useEditableGoals({ onCheck }: { onCheck?: () => void } = {}) {
   } satisfies Partial<React.ComponentProps<typeof GoalsPanel>>
 
   const dialog = (
-    <SessionGoalsDialog
+    <SessionGoalsDrawer
       open={open}
       onOpenChange={setOpen}
       value={value}

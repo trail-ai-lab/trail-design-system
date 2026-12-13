@@ -286,10 +286,22 @@ export const WithLinks: Story = {
   ),
 }
 
-/** `onLogout` adds the account menu; `avatarUrl` shows the profile photo. */
+/** `onLogout` adds the account menu; `avatarUrl` shows the profile photo.
+ * `onRecordVoiceprint` adds "Record your voiceprint" ("Re-record" once
+ * `hasVoiceprint`), which opens `VoiceprintRecordDialog` with
+ * `variant="teacher"`. */
 export const AccountMenu: Story = {
   args: {
     user: { ...USER, avatarUrl: "https://github.com/shadcn.png" },
+    onRecordVoiceprint: () => {},
     onLogout: () => {},
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Account menu" }))
+    await expect(
+      await screen.findByRole("menuitem", { name: "Record your voiceprint" })
+    ).toBeInTheDocument()
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
   },
 }

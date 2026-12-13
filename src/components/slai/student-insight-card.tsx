@@ -10,6 +10,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -40,6 +46,8 @@ export interface StudentEvidence {
   language?: string
   /** Where it was said, e.g. "4:12" into the recording or "10:42 AM" */
   time?: string
+  /** Where it starts in the recording, in seconds, for playing it back */
+  seconds?: number
 }
 
 /** A student's result on one session goal: the objective or a standard. */
@@ -170,6 +178,7 @@ function StudentInsightCard({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
+  onPlayEvidence,
   className,
 }: {
   student: StudentInsight
@@ -185,6 +194,9 @@ function StudentInsightCard({
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Adds a play button beside each quote's time, e.g. in Session review
+   * where the recording is there to play (not in Live) */
+  onPlayEvidence?: (evidence: StudentEvidence) => void
   className?: string
 }) {
   const [open, setOpen] = useControllableState({
@@ -250,197 +262,223 @@ function StudentInsightCard({
     ]) === "not-yet"
 
   return (
-    <Collapsible
-      open={hasDetail && open}
-      onOpenChange={setOpen}
-      id={studentCardId(student.id)}
-      asChild
-    >
-      <Card
-        data-slot="student-insight-card"
-        size="sm"
-        className={cn(
-          "scroll-mt-2 gap-0 py-0",
-          needsAttention && "ring-destructive/40 dark:ring-destructive/40",
-          className
-        )}
+    <PlayEvidenceContext.Provider value={onPlayEvidence}>
+      <Collapsible
+        open={hasDetail && open}
+        onOpenChange={setOpen}
+        id={studentCardId(student.id)}
+        asChild
       >
-        <CollapsibleTrigger
-          disabled={!hasDetail}
-          className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-(--card-spacing) py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
-        >
-          <Avatar size="sm">
-            <AvatarFallback>{initials(student.name)}</AvatarFallback>
-          </Avatar>
-          <span className="text-sm font-medium">{student.name}</span>
-          {student.primaryLanguage && (
-            <span className="text-xs text-muted-foreground">
-              {student.primaryLanguage}
-            </span>
+        <Card
+          data-slot="student-insight-card"
+          size="sm"
+          className={cn(
+            "scroll-mt-2 gap-0 py-0",
+            needsAttention && "ring-destructive/40 dark:ring-destructive/40",
+            className
           )}
-          <span className="ml-auto flex flex-wrap items-center gap-1.5">
-            {cultural.length > 0 && (
-              <span title="Made a cultural connection">
-                <GlobeIcon
-                  aria-hidden
-                  className="size-4 text-muted-foreground"
-                />
-                <span className="sr-only">Made a cultural connection</span>
+        >
+          <CollapsibleTrigger
+            disabled={!hasDetail}
+            className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-(--card-spacing) py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+          >
+            <Avatar size="sm">
+              <AvatarFallback>{initials(student.name)}</AvatarFallback>
+            </Avatar>
+            <span className="text-sm font-medium">{student.name}</span>
+            {student.primaryLanguage && (
+              <span className="text-xs text-muted-foreground">
+                {student.primaryLanguage}
               </span>
             )}
-            {objective &&
-              (objective.verdict ? (
+            <span className="ml-auto flex flex-wrap items-center gap-1.5">
+              {cultural.length > 0 && (
+                <span title="Made a cultural connection">
+                  <GlobeIcon
+                    aria-hidden
+                    className="size-4 text-muted-foreground"
+                  />
+                  <span className="sr-only">Made a cultural connection</span>
+                </span>
+              )}
+              {objective &&
+                (objective.verdict ? (
+                  <VerdictBadge
+                    label="Objective"
+                    verdict={objective.verdict}
+                    reasoning={objective.reasoning}
+                  />
+                ) : (
+                  <Badge variant="outline" className="text-muted-foreground">
+                    Objective · {objective.noVerdictReason ?? "No verdict"}
+                  </Badge>
+                ))}
+              {widaLevel ? (
+                <WidaBadge level={widaLevel} />
+              ) : legacyWida ? (
                 <VerdictBadge
-                  label="Objective"
-                  verdict={objective.verdict}
-                  reasoning={objective.reasoning}
+                  label="WIDA"
+                  verdict={legacyWida.verdict}
+                  score={legacyWida.score}
+                  reasoning={legacyWida.reasoning}
+                />
+              ) : (
+                (student.widaLevel === null ||
+                  (student.widaLevel === undefined &&
+                    student.wida === null)) && (
+                  <Badge variant="outline">Native English</Badge>
+                )
+              )}
+              {standard.verdict ? (
+                <VerdictBadge
+                  label={standardLabel}
+                  verdict={standard.verdict}
+                  reasoning={standard.reasoning}
                 />
               ) : (
                 <Badge variant="outline" className="text-muted-foreground">
-                  Objective · {objective.noVerdictReason ?? "No verdict"}
+                  {standardLabel} · {standard.noVerdictReason ?? "No verdict"}
                 </Badge>
+              )}
+              {hasDetail && (
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn(
+                    "size-4 text-muted-foreground transition-transform",
+                    open && "rotate-180"
+                  )}
+                />
+              )}
+            </span>
+          </CollapsibleTrigger>
+          {hasDetail && (
+            <CollapsibleContent className="flex flex-col divide-y divide-border border-t border-border px-(--card-spacing) text-sm *:py-3">
+              {goals.map((goal) => (
+                <DetailSection
+                  key={goal.key}
+                  title={goal.title}
+                  code={goal.code}
+                  status={
+                    goal.verdict ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <VerdictIcon verdict={goal.verdict} />
+                        {VERDICT_LABELS[goal.verdict]}
+                      </span>
+                    ) : (
+                      (goal.noVerdictReason ?? "No verdict")
+                    )
+                  }
+                >
+                  {goal.reasoning && <p>{goal.reasoning}</p>}
+                  <Quotes evidence={goal.evidence} />
+                </DetailSection>
               ))}
-            {widaLevel ? (
-              <Badge
-                variant="outline"
-                className={cn(
-                  widaLevel.score === null && "text-muted-foreground"
-                )}
-              >
-                WIDA ·{" "}
-                {widaLevel.score !== null
-                  ? `${widaLevel.score.toFixed(1)} ${widaLabel(widaLevel.score)}`
-                  : (widaLevel.notScoredReason ?? "Not scored")}
-              </Badge>
-            ) : legacyWida ? (
-              <VerdictBadge
-                label="WIDA"
-                verdict={legacyWida.verdict}
-                score={legacyWida.score}
-                reasoning={legacyWida.reasoning}
-              />
-            ) : (
-              (student.widaLevel === null ||
-                (student.widaLevel === undefined && student.wida === null)) && (
-                <Badge variant="outline">Native English</Badge>
-              )
-            )}
-            {standard.verdict ? (
-              <VerdictBadge
-                label={standardLabel}
-                verdict={standard.verdict}
-                reasoning={standard.reasoning}
-              />
-            ) : (
-              <Badge variant="outline" className="text-muted-foreground">
-                {standardLabel} · {standard.noVerdictReason ?? "No verdict"}
-              </Badge>
-            )}
-            {hasDetail && (
-              <ChevronDownIcon
-                aria-hidden
-                className={cn(
-                  "size-4 text-muted-foreground transition-transform",
-                  open && "rotate-180"
-                )}
-              />
-            )}
-          </span>
-        </CollapsibleTrigger>
-        {hasDetail && (
-          <CollapsibleContent className="flex flex-col divide-y divide-border border-t border-border px-(--card-spacing) text-sm *:py-3">
-            {goals.map((goal) => (
-              <DetailSection
-                key={goal.key}
-                title={goal.title}
-                code={goal.code}
-                status={
-                  goal.verdict ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <VerdictIcon verdict={goal.verdict} />
-                      {VERDICT_LABELS[goal.verdict]}
-                    </span>
+              {widaLevel && <WidaSection level={widaLevel} />}
+              {legacyWida && (
+                <DetailSection
+                  title="WIDA"
+                  status={`Level ${legacyWida.score.toFixed(1)} · ${widaLabel(legacyWida.score)}`}
+                >
+                  {legacyWida.reasoning && <p>{legacyWida.reasoning}</p>}
+                </DetailSection>
+              )}
+              {looseEvidence.length > 0 && (
+                <DetailSection title={`What ${student.name} said`}>
+                  <Quotes evidence={looseEvidence} />
+                </DetailSection>
+              )}
+              {cultural.length > 0 && (
+                <DetailSection
+                  title="Cultural connection"
+                  icon={<GlobeIcon className="text-muted-foreground" />}
+                >
+                  {cultural.map((item, index) => (
+                    <div key={index} className="flex flex-col gap-2">
+                      <p>{item.description}</p>
+                      {item.quote && (
+                        <Quotes evidence={[item as StudentEvidence]} />
+                      )}
+                    </div>
+                  ))}
+                </DetailSection>
+              )}
+              {academicTerms && (
+                <DetailSection title="Academic language used">
+                  {academicTerms.length > 0 ? (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {academicTerms.map(({ term, language }) => (
+                        <li key={term}>
+                          <Badge variant="outline" className="font-mono">
+                            &ldquo;{term}&rdquo;
+                            {language && (
+                              <span className="text-muted-foreground">
+                                · {language}
+                              </span>
+                            )}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
-                    (goal.noVerdictReason ?? "No verdict")
-                  )
-                }
-              >
-                {goal.reasoning && <p>{goal.reasoning}</p>}
-                <Quotes evidence={goal.evidence} />
-              </DetailSection>
-            ))}
-            {widaLevel && <WidaSection level={widaLevel} />}
-            {legacyWida && (
-              <DetailSection
-                title="WIDA"
-                status={`Level ${legacyWida.score.toFixed(1)} · ${widaLabel(legacyWida.score)}`}
-              >
-                {legacyWida.reasoning && <p>{legacyWida.reasoning}</p>}
-              </DetailSection>
-            )}
-            {looseEvidence.length > 0 && (
-              <DetailSection title={`What ${student.name} said`}>
-                <Quotes evidence={looseEvidence} />
-              </DetailSection>
-            )}
-            {cultural.length > 0 && (
-              <DetailSection
-                title="Cultural connection"
-                icon={<GlobeIcon className="text-muted-foreground" />}
-              >
-                {cultural.map((item, index) => (
-                  <div key={index} className="flex flex-col gap-2">
-                    <p>{item.description}</p>
-                    {item.quote && (
-                      <Quotes evidence={[item as StudentEvidence]} />
-                    )}
-                  </div>
-                ))}
-              </DetailSection>
-            )}
-            {academicTerms && (
-              <DetailSection title="Academic language used">
-                {academicTerms.length > 0 ? (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {academicTerms.map(({ term, language }) => (
-                      <li key={term}>
-                        <Badge variant="outline" className="font-mono">
-                          &ldquo;{term}&rdquo;
-                          {language && (
-                            <span className="text-muted-foreground">
-                              · {language}
-                            </span>
-                          )}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted-foreground">None heard this time.</p>
-                )}
-              </DetailSection>
-            )}
-            {(student.note || student.actionPrompt) && (
-              <div className="flex flex-col gap-3">
-                {student.note && (
-                  <p className="text-xs text-muted-foreground">
-                    {student.note}
-                  </p>
-                )}
-                {student.actionPrompt && (
-                  <InsightItem
-                    icon={<LightbulbIcon className="text-info" />}
-                    label="Next step"
-                  >
-                    <span className="font-medium">{student.actionPrompt}</span>
-                  </InsightItem>
-                )}
-              </div>
-            )}
-          </CollapsibleContent>
-        )}
-      </Card>
-    </Collapsible>
+                    <p className="text-muted-foreground">
+                      None heard this time.
+                    </p>
+                  )}
+                </DetailSection>
+              )}
+              {(student.note || student.actionPrompt) && (
+                <div className="flex flex-col gap-3">
+                  {student.note && (
+                    <p className="text-xs text-muted-foreground">
+                      {student.note}
+                    </p>
+                  )}
+                  {student.actionPrompt && (
+                    <InsightItem
+                      icon={<LightbulbIcon className="text-info" />}
+                      label="Next step"
+                    >
+                      <span className="font-medium">
+                        {student.actionPrompt}
+                      </span>
+                    </InsightItem>
+                  )}
+                </div>
+              )}
+            </CollapsibleContent>
+          )}
+        </Card>
+      </Collapsible>
+    </PlayEvidenceContext.Provider>
+  )
+}
+
+/** "WIDA · 2.3 Emerging", neutral (WIDA levels aren't verdicts), with what
+ * stood out in their English on hover, like the verdict badges. */
+function WidaBadge({ level }: { level: StudentWidaLevel }) {
+  const badge = (
+    <Badge
+      variant="outline"
+      className={cn(level.score === null && "text-muted-foreground")}
+    >
+      WIDA ·{" "}
+      {level.score !== null
+        ? `${level.score.toFixed(1)} ${widaLabel(level.score)}`
+        : (level.notScoredReason ?? "Not scored")}
+    </Badge>
+  )
+  if (!level.reasoning) return badge
+  // Own provider so the badge works without an app-level TooltipProvider.
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>{badge}</TooltipTrigger>
+        <TooltipContent className="max-w-64">
+          <p className="font-medium">WIDA reasoning</p>
+          <p>{level.reasoning}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }
 
@@ -493,15 +531,25 @@ function WidaSection({ level }: { level: StudentWidaLevel }) {
 }
 
 /** The student's quotes, each labelled with its language and time. */
+/** The card's `onPlayEvidence`, for every quote in it (goals, WIDA
+ * criteria, cultural connections). */
+const PlayEvidenceContext = React.createContext<
+  ((evidence: StudentEvidence) => void) | undefined
+>(undefined)
+
 function Quotes({ evidence = [] }: { evidence?: StudentEvidence[] }) {
+  const onPlay = React.useContext(PlayEvidenceContext)
   return evidence.map((item, index) => {
     const label = [item.language, item.time].filter(Boolean).join(" · ")
+    const canPlay = onPlay && (item.time || item.seconds !== undefined)
     return (
       <TranscriptQuote
         key={index}
         label={label || undefined}
         quote={item.quote}
         translation={item.translation}
+        onPlay={canPlay ? () => onPlay(item) : undefined}
+        playLabel={item.time ? `Play from ${item.time}` : "Play"}
       />
     )
   })

@@ -37,7 +37,18 @@ export const Idle: Story = {
 
 export const Starting: Story = { args: { status: "starting" } }
 
-export const Recording: Story = { args: { status: "recording", seconds: 18 } }
+/** While recording, the student's talking points show: a question that
+ * moves on by itself or on "New question", or a passage to read instead. */
+export const Recording: Story = {
+  args: { status: "recording", seconds: 18 },
+  play: async () => {
+    await expect(
+      await screen.findByText('Say: "My name is Lucia."')
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Read instead" }))
+    await expect(screen.getByText("Read this out loud")).toBeInTheDocument()
+  },
+}
 
 export const LongEnough: Story = { args: { status: "recording", seconds: 44 } }
 
@@ -57,4 +68,30 @@ export const Saving: Story = { args: { status: "saving", seconds: 47 } }
 
 export const MicrophoneBlocked: Story = {
   args: { error: "Microphone access denied." },
+}
+
+/** `variant="teacher"`: the teacher records their own voiceprint (from the
+ * account menu), so their turns are named and kept out of the students'
+ * results. Same talking points; the consent box is their own. */
+export const Teacher: Story = {
+  args: { variant: "teacher", name: "Ms. Lee", studentName: undefined },
+  play: async () => {
+    await expect(
+      await screen.findByRole("heading", { name: "Record your voiceprint" })
+    ).toBeInTheDocument()
+    await expect(
+      screen.getByText("I agree to have my voice recorded.")
+    ).toBeInTheDocument()
+  },
+}
+
+/** The teacher recording: their name in the first talking point. */
+export const TeacherRecording: Story = {
+  args: {
+    variant: "teacher",
+    name: "Ms. Lee",
+    studentName: undefined,
+    status: "recording",
+    seconds: 22,
+  },
 }

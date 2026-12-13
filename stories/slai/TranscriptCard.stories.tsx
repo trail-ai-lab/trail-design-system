@@ -140,7 +140,8 @@ const WITH_SPEAKERS: TranscriptGroup[] = GROUPS.map((group, g) => ({
 
 /** Live lines named by voice matching: the name leads the row (the
  * teacher is tagged), an unmatched line shows none, and the header says
- * names come from voice matching. */
+ * names come from voice matching. A "Teacher" switch hides the teacher's
+ * lines. */
 export const WithSpeakers: Story = {
   args: {
     groups: WITH_SPEAKERS,
@@ -149,9 +150,14 @@ export const WithSpeakers: Story = {
     translationLanguage: "English",
     className: "h-full",
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByText("Names matched by voice")).toBeVisible()
-    await expect(canvas.getByText("Teacher")).toBeVisible()
+    await expect(canvas.getByText("Ms. Lee")).toBeVisible()
+    // The "Teacher" switch hides the teacher's lines (shown by default)
+    const teacher = canvas.getByRole("switch", { name: "Teacher" })
+    await expect(teacher).toBeChecked()
+    await userEvent.click(teacher)
+    await expect(canvas.queryByText("Ms. Lee")).toBeNull()
   },
 }
 

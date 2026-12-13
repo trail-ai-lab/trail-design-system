@@ -4,6 +4,7 @@ import * as React from "react"
 import { PlusIcon, UsersIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { HeaderSwitch } from "@/components/slai/header-switch"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -175,6 +176,10 @@ function ManageSpeakers({
  *
  * `highlightedEntryId` / `highlightedEntryIds` (e.g. the lines a chat answer
  * cites) emphasize those lines and scroll the first into view.
+ *
+ * A speaker marked `role: "teacher"` (matched to the teacher's voiceprint)
+ * is tagged "Teacher", and a "Teacher" switch hides their lines (shown by
+ * default; control it with `showTeacher`).
  */
 function RecordedTranscriptCard({
   speakers: speakersProp,
@@ -188,6 +193,9 @@ function RecordedTranscriptCard({
   manageSpeakersOpen,
   defaultManageSpeakersOpen,
   onManageSpeakersOpenChange,
+  showTeacher: showTeacherProp,
+  defaultShowTeacher = true,
+  onShowTeacherChange,
   variant = "card",
   className,
 }: {
@@ -212,6 +220,11 @@ function RecordedTranscriptCard({
   manageSpeakersOpen?: boolean
   defaultManageSpeakersOpen?: boolean
   onManageSpeakersOpenChange?: (open: boolean) => void
+  /** The teacher's lines (a speaker with `role: "teacher"`) show
+   * (controlled). A "Teacher" switch appears when a speaker is the teacher. */
+  showTeacher?: boolean
+  defaultShowTeacher?: boolean
+  onShowTeacherChange?: (show: boolean) => void
   variant?: "card" | "embedded"
   className?: string
 }) {
@@ -291,7 +304,28 @@ function RecordedTranscriptCard({
       onOpenChange={onManageSpeakersOpenChange}
     />
   )
-  const rows = entries.map((entry) => {
+  const [showTeacherState, setShowTeacherState] =
+    React.useState(defaultShowTeacher)
+  const showTeacher = showTeacherProp ?? showTeacherState
+  const setShowTeacher = (show: boolean) => {
+    setShowTeacherState(show)
+    onShowTeacherChange?.(show)
+  }
+  const isTeacher = (entry: RecordedEntry) =>
+    byId.get(entry.speakerId)?.role === "teacher"
+  const hasTeacher = entries.some(isTeacher)
+  const teacherSwitch = hasTeacher && (
+    <HeaderSwitch
+      label="Teacher"
+      checked={showTeacher}
+      onCheckedChange={setShowTeacher}
+    />
+  )
+  const shown = showTeacher
+    ? entries
+    : entries.filter((entry) => !isTeacher(entry))
+
+  const rows = shown.map((entry) => {
     const speaker = byId.get(entry.speakerId)
     const named = speaker?.name?.trim()
     const label = named ? named : `Speaker ${speaker?.ordinal ?? "?"}`
@@ -320,7 +354,10 @@ function RecordedTranscriptCard({
       >
         <div className="flex items-center justify-between gap-2">
           <SectionLabel>Transcript</SectionLabel>
-          {manage}
+          <div className="flex items-center gap-2">
+            {teacherSwitch}
+            {manage}
+          </div>
         </div>
         <div className="flex flex-col gap-5">{rows}</div>
       </section>
@@ -336,7 +373,12 @@ function RecordedTranscriptCard({
     >
       <CardHeader>
         <CardTitle>Transcript</CardTitle>
-        {manage && <CardAction>{manage}</CardAction>}
+        {(manage || teacherSwitch) && (
+          <CardAction className="flex items-center gap-2">
+            {teacherSwitch}
+            {manage}
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col p-0">
         <ScrollArea className="min-h-0 flex-1">

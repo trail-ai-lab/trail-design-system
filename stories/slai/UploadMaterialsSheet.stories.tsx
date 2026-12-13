@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { LibraryIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { SheetTrigger } from "@/components/ui/sheet"
+import { DrawerTrigger } from "@/components/ui/drawer"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials, useSimulatedUploads } from "./_material-fixtures"
 
@@ -31,12 +31,12 @@ export const Default: Story = {
         onRetry={uploads.retry}
         onRemove={uploads.remove}
       >
-        <SheetTrigger asChild>
+        <DrawerTrigger asChild>
           <Button variant="outline">
             <LibraryIcon data-icon="inline-start" />
             Course materials
           </Button>
-        </SheetTrigger>
+        </DrawerTrigger>
       </UploadMaterialsSheet>
     )
   },

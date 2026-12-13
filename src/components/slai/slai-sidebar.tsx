@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   AudioLinesIcon,
+  AudioWaveformIcon,
   ChevronRightIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
@@ -306,6 +307,8 @@ function SlaiSidebar({
   onDownload,
   onMove,
   onNewClass,
+  onRecordVoiceprint,
+  hasVoiceprint = false,
   onLogout,
 }: {
   /** Classes, each holding its past sessions */
@@ -341,6 +344,11 @@ function SlaiSidebar({
   onMove?: (target: SidebarItemTarget) => void
   /** Shows a "New class" button on the Classes group; open your `NewClassDialog` */
   onNewClass?: () => void
+  /** Adds "Record your voiceprint" to the account menu; open
+   * `VoiceprintRecordDialog` with `variant="teacher"` */
+  onRecordVoiceprint?: () => void
+  /** The teacher has a voiceprint: the item reads "Re-record your voiceprint" */
+  hasVoiceprint?: boolean
   /** Adds an account menu with "Log out" to the user footer */
   onLogout?: () => void
 }) {
@@ -647,7 +655,7 @@ function SlaiSidebar({
               {user.email}
             </p>
           </div>
-          {onLogout && (
+          {(onLogout || onRecordVoiceprint) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -659,10 +667,21 @@ function SlaiSidebar({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="right" align="end">
-                <DropdownMenuItem onSelect={onLogout}>
-                  <LogOutIcon />
-                  Log out
-                </DropdownMenuItem>
+                {onRecordVoiceprint && (
+                  <DropdownMenuItem onSelect={onRecordVoiceprint}>
+                    <AudioWaveformIcon />
+                    {hasVoiceprint
+                      ? "Re-record your voiceprint"
+                      : "Record your voiceprint"}
+                  </DropdownMenuItem>
+                )}
+                {onRecordVoiceprint && onLogout && <DropdownMenuSeparator />}
+                {onLogout && (
+                  <DropdownMenuItem onSelect={onLogout}>
+                    <LogOutIcon />
+                    Log out
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}

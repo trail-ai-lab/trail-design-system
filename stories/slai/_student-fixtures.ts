@@ -95,7 +95,33 @@ export const INSIGHTS: StudentInsight[] = [
     name: "Rosa",
     primaryLanguage: "Spanish",
     words: 231,
-    widaLevel: { score: 4.2 },
+    widaLevel: {
+      score: 4.2,
+      gradeCluster: "4–5",
+      reasoning:
+        "Rosa worked out the comparison in Spanish, then explained it in a full English sentence.",
+      criteria: [
+        {
+          criterion: "Organization of language",
+          level: 4,
+          reasoning: "Gave a claim, then the reason for it.",
+          evidence: [ROSA_BECAUSE],
+        },
+        {
+          criterion: "Precision of language",
+          level: 4,
+          reasoning: "Used steep and two times as long correctly.",
+          evidence: [ROSA_BECAUSE],
+        },
+        {
+          criterion: "Cohesion of language",
+          level: 4,
+          reasoning: "Linked ideas with because and so.",
+          evidence: [ROSA_BECAUSE],
+        },
+      ],
+      functions: ["Explain"],
+    },
     standard: {
       verdict: "met",
       reasoning:

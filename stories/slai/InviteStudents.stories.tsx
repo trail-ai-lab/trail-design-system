@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { QrCodeIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { SheetTrigger } from "@/components/ui/sheet"
+import { DrawerTrigger } from "@/components/ui/drawer"
 import {
   InvitePanel,
   InviteStudentsSheet,
@@ -32,12 +32,12 @@ export const Panel: Story = {
 export const InSheet: Story = {
   render: () => (
     <InviteStudentsSheet joinUrl={JOIN_URL} onGenerateNewLink={() => {}}>
-      <SheetTrigger asChild>
+      <DrawerTrigger asChild>
         <Button variant="outline">
           <QrCodeIcon data-icon="inline-start" />
           Invite students
         </Button>
-      </SheetTrigger>
+      </DrawerTrigger>
     </InviteStudentsSheet>
   ),
 }
@@ -53,12 +53,12 @@ export const WithVoiceSamples: Story = {
       voiceSamplesRecorded={12}
       voiceSamplesTotal={28}
     >
-      <SheetTrigger asChild>
+      <DrawerTrigger asChild>
         <Button variant="outline">
           <QrCodeIcon data-icon="inline-start" />
           Invite students
         </Button>
-      </SheetTrigger>
+      </DrawerTrigger>
     </InviteStudentsSheet>
   ),
 }

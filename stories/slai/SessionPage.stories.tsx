@@ -69,7 +69,14 @@ const GROUP_1_SPEAKING: ContributionSpeaker[] = [
 const GROUP_2_SPEAKING: ContributionSpeaker[] = [
   { id: "g2-s1", label: "Speaker 1", seconds: 624 },
   { id: "g2-s2", label: "Speaker 2", seconds: 503 },
-  { id: "g2-s3", label: "Speaker 3", seconds: 80 },
+  // Matched to the teacher's voiceprint
+  {
+    id: "g2-s3",
+    label: "Speaker 3",
+    seconds: 80,
+    student: "Ms. Lee",
+    role: "teacher",
+  },
 ]
 
 const GROUP_1 = {
@@ -458,6 +465,10 @@ function SessionReviewPage() {
                     className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1"
                   >
                     <GoalsPanel
+                      // The recording is here, so each quote can be played:
+                      // the app seeks the player to `evidence.seconds`. The
+                      // story opens the audio panel.
+                      onPlayEvidence={() => setAudioVisible(true)}
                       students={scope === "group-1" ? SESSION_INSIGHTS : []}
                       checkedAt={
                         scope === "group-1" ? "Aug 21, 4:12 PM" : undefined

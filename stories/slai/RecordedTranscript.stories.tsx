@@ -68,7 +68,8 @@ export const Named: Story = {
 }
 
 // The teacher joined the group, and speaker identification tagged two speakers:
-// their lines carry "Teacher" and "AI" badges.
+// their lines carry "Teacher" and "AI" badges. The "Teacher" switch hides the
+// teacher's lines.
 export const WithTeacherAndAiTags: Story = {
   args: {
     speakers: [

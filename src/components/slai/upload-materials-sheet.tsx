@@ -11,14 +11,17 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  DrawerClose,
+  DrawerDescription,
+  DrawerTitle,
+} from "@/components/ui/drawer"
+import {
+  SideDrawer,
+  SideDrawerContent,
+  SideDrawerHeader,
+  SideDrawerBody,
+  SideDrawerFooter,
+} from "@/components/patterns/side-drawer"
 import { Dropzone } from "@/components/patterns/dropzone"
 import { FileUploadItem } from "@/components/patterns/file-upload-item"
 import { SectionLabel } from "@/components/patterns/section-label"
@@ -82,7 +85,7 @@ function UploadMaterialsSheet({
   onRetry?: (material: CourseMaterial) => void
   /** Adds a remove button to each upload (cancel or delete) */
   onRemove?: (material: CourseMaterial) => void
-  /** Optional trigger, e.g. <SheetTrigger asChild><Button/></SheetTrigger> */
+  /** Optional trigger, e.g. <DrawerTrigger asChild><Button/></DrawerTrigger> */
   children?: React.ReactNode
 }) {
   const uid = React.useId()
@@ -98,22 +101,23 @@ function UploadMaterialsSheet({
   )
 
   return (
-    <Sheet open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <SideDrawer
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    >
       {children}
-      <SheetContent
-        data-slot="upload-materials-sheet"
-        className="flex w-full flex-col gap-0 sm:max-w-md"
-      >
-        <SheetHeader>
-          <SheetTitle className="font-heading">
+      <SideDrawerContent data-slot="upload-materials-sheet">
+        <SideDrawerHeader>
+          <DrawerTitle>
             {showPicker ? "Course materials" : "Add course materials"}
-          </SheetTitle>
-          <SheetDescription>
+          </DrawerTitle>
+          <DrawerDescription>
             Syllabus, slides, readings or rubrics. SLAI uses them to answer
             questions about {klass}.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 pt-1 pb-6">
+          </DrawerDescription>
+        </SideDrawerHeader>
+        <SideDrawerBody className="flex flex-col gap-6">
           {showPicker && (
             <Field>
               <FieldLabel htmlFor={`${uid}-linked`}>
@@ -190,19 +194,19 @@ function UploadMaterialsSheet({
               </ul>
             </section>
           )}
-        </div>
-        <SheetFooter className="border-t">
+        </SideDrawerBody>
+        <SideDrawerFooter>
           {busy && (
             <p className="text-center text-xs text-muted-foreground">
               You can close this — uploads keep going.
             </p>
           )}
-          <SheetClose asChild>
+          <DrawerClose asChild>
             <Button className="w-full">Done</Button>
-          </SheetClose>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+          </DrawerClose>
+        </SideDrawerFooter>
+      </SideDrawerContent>
+    </SideDrawer>
   )
 }
 

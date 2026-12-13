@@ -205,6 +205,10 @@ function TranscriptRow({
  * recognized; `transcriptionEnabled={false}` explains that live
  * transcription is off.
  *
+ * Lines voice-matched to the teacher (`speaker.role: "teacher"`) are tagged
+ * "Teacher", and a "Teacher" switch in the header hides them (shown by
+ * default; control it with `showTeacher`).
+ *
  * After a session, pass `status={null}` to drop the status badge, and
  * `translationToggle` to add a "Translation" switch that shows or hides the
  * translations (shown by default; control it with `showTranslations`).
@@ -242,6 +246,9 @@ function TranscriptCard({
   showTranslations: showTranslationsProp,
   defaultShowTranslations = true,
   onShowTranslationsChange,
+  showTeacher: showTeacherProp,
+  defaultShowTeacher = true,
+  onShowTeacherChange,
   action,
   notice,
   className,
@@ -292,6 +299,11 @@ function TranscriptCard({
   showTranslations?: boolean
   defaultShowTranslations?: boolean
   onShowTranslationsChange?: (show: boolean) => void
+  /** The teacher's lines (`speaker.role: "teacher"`) show (controlled). A
+   * "Teacher" switch appears in the header when any line is the teacher's. */
+  showTeacher?: boolean
+  defaultShowTeacher?: boolean
+  onShowTeacherChange?: (show: boolean) => void
   /**
    * Header actions beside the scope badge, after the Translation switch, e.g.
    * a "Speakers" `HeaderSwitch` and a "Retranscribe…" button
@@ -315,7 +327,15 @@ function TranscriptCard({
     onShowTranslationsChange?.(show)
   }
 
-  const rows = React.useMemo(() => {
+  const [showTeacherState, setShowTeacherState] =
+    React.useState(defaultShowTeacher)
+  const showTeacher = showTeacherProp ?? showTeacherState
+  const setShowTeacher = (show: boolean) => {
+    setShowTeacherState(show)
+    onShowTeacherChange?.(show)
+  }
+
+  const allRows = React.useMemo(() => {
     if (isAll) {
       return groups
         .flatMap((group) => group.entries.map((entry) => ({ entry, group })))
@@ -326,6 +346,16 @@ function TranscriptCard({
       group: activeGroup,
     }))
   }, [isAll, groups, activeGroup])
+  const hasTeacher = allRows.some(
+    ({ entry }) => entry.speaker?.role === "teacher"
+  )
+  const rows = React.useMemo(
+    () =>
+      showTeacher
+        ? allRows
+        : allRows.filter(({ entry }) => entry.speaker?.role !== "teacher"),
+    [allRows, showTeacher]
+  )
 
   // Each divider goes before the first line after its check-in, or after the
   // last line when nothing has been said since. Keyed by that line's index.
@@ -498,8 +528,19 @@ function TranscriptCard({
             ))}
           </div>
         )}
-        {(scopeLabel || action || translationToggle || onCheckIn) && (
+        {(scopeLabel ||
+          action ||
+          translationToggle ||
+          hasTeacher ||
+          onCheckIn) && (
           <CardAction className="flex items-center gap-2">
+            {hasTeacher && (
+              <HeaderSwitch
+                label="Teacher"
+                checked={showTeacher}
+                onCheckedChange={setShowTeacher}
+              />
+            )}
             {translationToggle && (
               <HeaderSwitch
                 label="Translation"

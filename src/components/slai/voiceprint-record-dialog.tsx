@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { MicIcon, RotateCcwIcon, SquareIcon } from "lucide-react"
+import { MicIcon, RefreshCwIcon, RotateCcwIcon, SquareIcon } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { useControllableState } from "@/lib/use-controllable-state"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -22,17 +23,26 @@ import { Spinner } from "@/components/ui/spinner"
 import { AudioPlayerCard } from "@/components/slai/audio-player-card"
 import { LiveWaveform } from "@/components/slai/live-waveform"
 import { RecordingTimer } from "@/components/slai/recording-timer"
+import { useVoiceprintPrompt } from "@/components/slai/lib/voiceprint-prompts"
 
 export type VoiceprintRecordStatus =
   "idle" | "starting" | "recording" | "recorded" | "saving"
 
 /**
- * Records a student's voice sample with the teacher. The app owns the
- * microphone: it passes `status`, `seconds` and `stream` from its recorder,
- * and stops at `maxSeconds`. Recording can't start until the teacher confirms
- * the student agreed, and a sample under `minSeconds` can't be saved.
+ * Records a voice sample. By default a teacher records a student
+ * (`studentName`); `variant="teacher"` is the teacher recording their own
+ * (`name`), so their turns in group recordings are named and kept out of
+ * the students' results. While recording, the same talking points as
+ * `StudentVoiceRecorder` show: a question that moves on by itself or on
+ * "New question", or a passage to read instead.
+ *
+ * The app owns the microphone: it passes `status`, `seconds` and `stream`
+ * from its recorder, and stops at `maxSeconds`. Recording can't start until
+ * the consent box is ticked, and a sample under `minSeconds` can't be saved.
  */
 function VoiceprintRecordDialog({
+  variant = "student",
+  name,
   studentName,
   open: openProp,
   defaultOpen = false,
@@ -50,7 +60,14 @@ function VoiceprintRecordDialog({
   onSave,
   className,
 }: {
-  studentName: string
+  /** `student`: a teacher records a student. `teacher`: a teacher records
+   * their own voiceprint. */
+  variant?: "student" | "teacher"
+  /** The student (or with `variant="teacher"`, the teacher) being
+   * recorded; used in the talking points */
+  name?: string
+  /** The student being recorded; same as `name` */
+  studentName?: string
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
@@ -85,7 +102,8 @@ function VoiceprintRecordDialog({
       <DialogContent data-slot="voiceprint-record-dialog" className={className}>
         {/* Mounted only while open, so each student starts unconfirmed. */}
         <VoiceprintRecordSteps
-          studentName={studentName}
+          variant={variant}
+          name={name ?? studentName ?? ""}
           status={status}
           seconds={seconds}
           minSeconds={minSeconds}
@@ -105,7 +123,8 @@ function VoiceprintRecordDialog({
 }
 
 function VoiceprintRecordSteps({
-  studentName,
+  variant,
+  name,
   status,
   seconds,
   minSeconds,
@@ -119,7 +138,8 @@ function VoiceprintRecordSteps({
   onRetake,
   onSave,
 }: {
-  studentName: string
+  variant: "student" | "teacher"
+  name: string
   status: VoiceprintRecordStatus
   seconds: number
   minSeconds: number
@@ -138,14 +158,18 @@ function VoiceprintRecordSteps({
   const busy = status === "starting" || status === "saving"
   const before = status === "idle" || status === "starting"
   const tooShort = status === "recorded" && seconds < minSeconds
+  const isSelf = variant === "teacher"
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Record {studentName}&apos;s voiceprint</DialogTitle>
+        <DialogTitle>
+          {isSelf ? "Record your voiceprint" : `Record ${name}'s voiceprint`}
+        </DialogTitle>
         <DialogDescription>
-          A {minSeconds} to {maxSeconds} second sample helps match {studentName}{" "}
-          to their voice in group recordings.
+          {isSelf
+            ? `A ${minSeconds} to ${maxSeconds} second sample tells your voice apart from your students' in group recordings, so your turns are marked as yours and never counted as theirs.`
+            : `A ${minSeconds} to ${maxSeconds} second sample helps match ${name} to their voice in group recordings.`}
         </DialogDescription>
       </DialogHeader>
 
@@ -158,11 +182,25 @@ function VoiceprintRecordSteps({
       {before && (
         <>
           <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
-            <li>
-              Ask {studentName} to say their name, then talk about a favorite
-              game, food or place.
-            </li>
-            <li>If they speak more than one language, ask them to use each.</li>
+            {isSelf ? (
+              <>
+                <li>
+                  Questions show on screen while you record: answer them out
+                  loud, or read the passage instead.
+                </li>
+                <li>Talk in your usual classroom voice.</li>
+              </>
+            ) : (
+              <>
+                <li>
+                  Questions show on screen while you record: {name} answers them
+                  out loud, or reads the passage instead.
+                </li>
+                <li>
+                  If they speak more than one language, ask them to use each.
+                </li>
+              </>
+            )}
             <li>
               Hold the microphone about as far away as it is in group work.
             </li>
@@ -175,7 +213,9 @@ function VoiceprintRecordSteps({
               onCheckedChange={(checked) => setConfirmed(checked === true)}
             />
             <FieldLabel htmlFor={consentId} className="font-normal">
-              {studentName} has agreed to have their voice recorded.
+              {isSelf
+                ? "I agree to have my voice recorded."
+                : `${name} has agreed to have their voice recorded.`}
             </FieldLabel>
           </Field>
         </>
@@ -183,6 +223,7 @@ function VoiceprintRecordSteps({
 
       {status === "recording" && (
         <div className="flex flex-col gap-3">
+          <TalkingPoint name={name} />
           <LiveWaveform stream={stream} state="recording" className="h-16" />
           <Progress
             value={Math.min(100, (seconds / maxSeconds) * 100)}
@@ -203,7 +244,7 @@ function VoiceprintRecordSteps({
         <div className="flex flex-col gap-3">
           <AudioPlayerCard
             compact
-            title={`${studentName}'s sample`}
+            title={isSelf ? "Your sample" : `${name}'s sample`}
             src={clipUrl}
             durationSeconds={seconds}
           />
@@ -253,6 +294,35 @@ function VoiceprintRecordSteps({
         )}
       </DialogFooter>
     </>
+  )
+}
+
+/** The question (or passage) to talk about, as on the student's recorder. */
+function TalkingPoint({ name }: { name: string }) {
+  const { prompt, isReading, next, read } = useVoiceprintPrompt(name)
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-muted p-4">
+      <p className="text-label text-muted-foreground">
+        {isReading ? "Read this out loud" : "Talk about this"}
+      </p>
+      <p
+        aria-live="polite"
+        className={cn("font-medium", isReading ? "text-body" : "text-title")}
+      >
+        {prompt}
+      </p>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={next}>
+          <RefreshCwIcon data-icon="inline-start" />
+          New question
+        </Button>
+        {!isReading && (
+          <Button variant="ghost" size="sm" onClick={read}>
+            Read instead
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 

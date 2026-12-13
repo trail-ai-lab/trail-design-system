@@ -5,13 +5,12 @@ import { Menu } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { DrawerClose, DrawerTitle } from "@/components/ui/drawer"
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  SideDrawer,
+  SideDrawerContent,
+  SideDrawerHeader,
+} from "@/components/patterns/side-drawer"
 import { Logo } from "@/components/patterns/logo"
 
 export interface NavRoute {
@@ -75,14 +74,14 @@ export function Header({
 
           {actions}
 
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetContent side="right">
-              <SheetHeader>
-                <SheetTitle>{logoText}</SheetTitle>
-              </SheetHeader>
-              <nav className="flex flex-col gap-1 px-6 pb-6">
+          <SideDrawer open={open} onOpenChange={setOpen}>
+            <SideDrawerContent>
+              <SideDrawerHeader>
+                <DrawerTitle>{logoText}</DrawerTitle>
+              </SideDrawerHeader>
+              <nav className="flex flex-col gap-1 px-4 pb-4">
                 {routes.map((route) => (
-                  <SheetClose key={route.path} asChild>
+                  <DrawerClose key={route.path} asChild>
                     <a
                       href={route.path}
                       data-active={route.path === activePath}
@@ -93,10 +92,10 @@ export function Header({
                     >
                       {route.label}
                     </a>
-                  </SheetClose>
+                  </DrawerClose>
                 ))}
               </nav>
-            </SheetContent>
+            </SideDrawerContent>
             <Button
               variant="outline"
               size="icon"
@@ -106,7 +105,7 @@ export function Header({
             >
               <Menu />
             </Button>
-          </Sheet>
+          </SideDrawer>
         </div>
       </div>
     </header>

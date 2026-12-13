@@ -13,13 +13,13 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  SideDrawer,
+  SideDrawerContent,
+  SideDrawerHeader,
+  SideDrawerBody,
+} from "@/components/patterns/side-drawer"
 
 export interface SessionActivity {
   id: string
@@ -143,25 +143,25 @@ function ActivityPickerSheet({
   children?: React.ReactNode
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <SideDrawer open={open} onOpenChange={onOpenChange}>
       {children}
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle className="font-heading">Activities</SheetTitle>
-          <SheetDescription>
+      <SideDrawerContent>
+        <SideDrawerHeader>
+          <DrawerTitle>Activities</DrawerTitle>
+          <DrawerDescription>
             Choose an interactive activity for this session. Students will see
             it alongside the recording controls.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6">
+          </DrawerDescription>
+        </SideDrawerHeader>
+        <SideDrawerBody>
           <ActivityPicker
             activities={activities}
             value={value}
             onValueChange={onValueChange}
           />
-        </div>
-      </SheetContent>
-    </Sheet>
+        </SideDrawerBody>
+      </SideDrawerContent>
+    </SideDrawer>
   )
 }
 

@@ -5,6 +5,68 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+### Minor Changes
+
+- **Side panels are drawers now.** New **`SideDrawer`** pattern (`SideDrawer`,
+  `SideDrawerContent`, `SideDrawerHeader`, `SideDrawerBody`, `SideDrawerFooter`): shadcn's
+  `Drawer` from the right (or `direction="left"`), full width on phones and `max-w-md` from `sm`,
+  with a close button. It closes by its close button, Escape or a click outside, not by dragging
+  (dragging swallowed clicks on the switches inside). `InviteStudentsSheet`,
+  `ActivityPickerSheet`, `LanguageSettingsSheet`, `UploadMaterialsSheet` and the lab website
+  `Header`'s mobile menu use it; their names and props are unchanged. A trigger passed as
+  `children` is now a `DrawerTrigger` (was `SheetTrigger`).
+- **New `SessionGoalsDrawer`**, the session goals editor as a side drawer like the other side
+  panels (it was a centered dialog). Same props as `SessionGoalsDialog`.
+  Live and Session review page stories use it.
+
+- **Teachers record their own voiceprint.** `VoiceprintRecordDialog` `variant="teacher"` (with
+  `name`) is the teacher recording themselves: "Record your voiceprint", their own consent box.
+  `SlaiSidebar` `onRecordVoiceprint` adds "Record your voiceprint" to the account menu
+  ("Re-record your voiceprint" with `hasVoiceprint`). The dialog takes `name` as well as
+  `studentName`.
+- **Talking points while recording a voiceprint:** `VoiceprintRecordDialog` (teacher recording a
+  student, or themselves) now shows the student recorder's prompts while recording: a question that
+  moves on by itself or on "New question", or "Read instead" for a passage. Its tips say so.
+- **Hide the teacher's turns:** `TranscriptCard` and `RecordedTranscriptCard` show a "Teacher"
+  switch when a line's speaker is the teacher (`role: "teacher"`, matched to their voiceprint).
+  Their lines show by default; switch it off to hide them (`showTeacher` / `defaultShowTeacher` /
+  `onShowTeacherChange`). The teacher is never a student: leave their turns out of
+  `StudentInsight`s, speaking counts and goal checks.
+- **Play evidence in Session review:** `GoalsPanel` and `StudentInsightCard` `onPlayEvidence` add a
+  play button beside each quote's time (goals, WIDA criteria, cultural connections).
+  `StudentEvidence.seconds` gives where the quote starts in the recording. `TranscriptQuote` takes
+  `onPlay`. Pass it in Session review only; Live has no recording to play.
+
+### Deprecated
+
+- `SessionGoalsDialog`: renamed `SessionGoalsDrawer`. The old name still works and renders the
+  drawer.
+
+### Patch Changes
+
+- **`StudentInsightCard`: WIDA reasoning on hover.** The collapsed card's WIDA badge now shows
+  `widaLevel.reasoning` in a tooltip ("WIDA reasoning"), like the objective's and the standard's
+  badges. The open card's WIDA section already shows it with each criterion's reasoning and quotes.
+- **`GoalsPanel` layout:** when the results were checked and **Check again** now sit at the top
+  (they were under the students), and **Session goals** moved to the bottom, below the students.
+  Live's line reads "Checked at 3:49 PM · 1 new line since." without "Final results come from the
+  recording after upload.", and the "Live · provisional" badge is gone. The edit button beside
+  "Session goals" has a label: **Edit goals** (it was an icon named "Edit session goals"; tests
+  that find it by name need the new one). Edit goals and Check again are both small outline
+  buttons (Check again was ghost unless Live had new lines).
+- `GoalsPanel`'s empty state before the first check reads "Search for evidence of 7.RP.2a"
+  (was "Check students against 7.RP.2a"), or "Search for evidence of the session goals".
+- `SessionGoalCard` tallies name who they count: "1 of 4 students met it." (was "1 of 4 met
+  it."; "student" when there is one).
+- **shadcn primitives updated** to the shadcn 4.24.1 registry (`radix-rhea`; the `shadcn`
+  dependency is now `^4.24.1`). `InputGroup` no longer shows its focus or invalid ring when the
+  focused or invalid control sits in a popover inside the group (e.g. a combobox popup), and
+  `Item size="xs"` drops its padding inside Base UI menus as it already did in dropdown menus.
+  No API changes.
+- `pnpm ui:update` now drops the `"use client"` directive from `src/components/ui/` (the CLI
+  added or removed it on every run; `components.json` has `rsc: false`). The build still prepends
+  it to every `dist` entry, so nothing changes for consumers.
+
 ## 3.15.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.15.0`.

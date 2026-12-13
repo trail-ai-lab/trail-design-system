@@ -32,7 +32,7 @@ export {
   type SessionGoalsResult,
   type SessionGoalsValue,
 } from "./session-goals-fields"
-export { SessionGoalsDialog } from "./session-goals-dialog"
+export { SessionGoalsDrawer, SessionGoalsDialog } from "./session-goals-drawer"
 export {
   StandardMultiPicker,
   StandardPicker,

@@ -251,6 +251,7 @@ export function ReviewTranscript({
         speakers={speakers.map((speaker) => ({
           id: speaker.id,
           name: assigned[speaker.id] ?? "",
+          role: speaker.role,
         }))}
         entries={
           showTranslations

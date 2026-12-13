@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn, within } from "storybook/test"
 
 import { Button } from "@/components/ui/button"
-import { SessionGoalsDialog } from "@/components/slai/session-goals-dialog"
+import { SessionGoalsDrawer } from "@/components/slai/session-goals-drawer"
 import { SAMPLE_GOALS } from "./_editable-goals"
 import { FRAMEWORK_STANDARDS, STANDARD_FRAMEWORKS } from "./_standard-fixtures"
 
@@ -13,9 +13,9 @@ const A11Y = {
   },
 }
 
-const meta: Meta<typeof SessionGoalsDialog> = {
-  title: "SLAI/SessionGoalsDialog",
-  component: SessionGoalsDialog,
+const meta: Meta<typeof SessionGoalsDrawer> = {
+  title: "SLAI/SessionGoalsDrawer",
+  component: SessionGoalsDrawer,
   tags: ["autodocs"],
   parameters: { a11y: A11Y },
   args: {
@@ -30,21 +30,21 @@ const meta: Meta<typeof SessionGoalsDialog> = {
 }
 
 export default meta
-type Story = StoryObj<typeof SessionGoalsDialog>
+type Story = StoryObj<typeof SessionGoalsDrawer>
 
 /** Opened from the Goals tab: the same switches as the new session form,
  * starting from the session's goals. Save sends only what's switched on. */
 export const Default: Story = {
   args: { defaultOpen: true },
   play: async ({ canvasElement, args, userEvent }) => {
-    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog")
+    const drawer = within(canvasElement.ownerDocument.body).getByRole("dialog")
     await expect(
-      within(dialog).getByRole("switch", { name: "Check students' talk" })
+      within(drawer).getByRole("switch", { name: "Check students' talk" })
     ).toBeChecked()
     await userEvent.click(
-      within(dialog).getByRole("switch", { name: "NGSS standards" })
+      within(drawer).getByRole("switch", { name: "NGSS standards" })
     )
-    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }))
+    await userEvent.click(within(drawer).getByRole("button", { name: "Save" }))
     await expect(args.onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         standardCodes: SAMPLE_GOALS.standardCodes,

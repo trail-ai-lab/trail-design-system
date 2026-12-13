@@ -33,9 +33,10 @@ export interface SessionGoalStandard {
   counts?: GoalCounts
 }
 
-/** "2 of 4 met independently. 1 partially met. 1 not yet." */
+/** "2 of 4 students met it. 1 partially met. 1 not yet." */
 function tally(counts: GoalCounts, subject: string) {
-  const parts = [`${counts.met} of ${counts.total} met ${subject}.`]
+  const students = counts.total === 1 ? "student" : "students"
+  const parts = [`${counts.met} of ${counts.total} ${students} met ${subject}.`]
   if (counts.partial > 0) parts.push(`${counts.partial} partially met.`)
   if (counts.notYet > 0) parts.push(`${counts.notYet} not yet.`)
   return parts.join(" ")

@@ -5,14 +5,17 @@ import * as React from "react"
 import { useControllableState } from "@/lib/use-controllable-state"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  DrawerDescription,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer"
+import {
+  SideDrawer,
+  SideDrawerBody,
+  SideDrawerContent,
+  SideDrawerFooter,
+  SideDrawerHeader,
+} from "@/components/patterns/side-drawer"
 import { Spinner } from "@/components/ui/spinner"
 import {
   SessionGoalsFields,
@@ -34,8 +37,9 @@ type FieldProps = Omit<
  * opens, the draft starts from `value`; Save gives `onSave` only the goals
  * switched on (`sessionGoalsResult`). Results checked against the old goals
  * go stale: show that with `GoalsPanel`'s `stale` and its "Check again".
+ * It slides in from the right (`SideDrawer`), like the other side panels.
  */
-function SessionGoalsDialog({
+function SessionGoalsDrawer({
   trigger,
   open: openProp,
   defaultOpen = false,
@@ -47,7 +51,7 @@ function SessionGoalsDialog({
   description = "Applies to every group in this session. Check students again to update their results.",
   ...fieldProps
 }: FieldProps & {
-  /** Element that opens the dialog; omit when controlling `open` yourself */
+  /** Element that opens the drawer; omit when controlling `open` yourself */
   trigger?: React.ReactNode
   open?: boolean
   defaultOpen?: boolean
@@ -67,16 +71,13 @@ function SessionGoalsDialog({
     onChange: onOpenChange,
   })
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent
-        data-slot="session-goals-dialog"
-        className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-lg"
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+    <SideDrawer open={open} onOpenChange={setOpen}>
+      {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
+      <SideDrawerContent data-slot="session-goals-drawer">
+        <SideDrawerHeader>
+          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerDescription>{description}</DrawerDescription>
+        </SideDrawerHeader>
         {/* Mounted only while open, so the draft starts from `value` each time */}
         {open && (
           <GoalsDraft
@@ -87,8 +88,8 @@ function SessionGoalsDialog({
             onSave={onSave}
           />
         )}
-      </DialogContent>
-    </Dialog>
+      </SideDrawerContent>
+    </SideDrawer>
   )
 }
 
@@ -108,16 +109,15 @@ function GoalsDraft({
   const [draft, setDraft] = React.useState(value)
   return (
     <>
-      {/* Inset so the focus rings aren't clipped by the scroll edge */}
-      <div className="-mx-1 min-h-0 overflow-x-hidden overflow-y-auto px-1 py-1">
+      <SideDrawerBody className="overflow-x-hidden">
         <SessionGoalsFields
           {...fieldProps}
           value={draft}
           onValueChange={setDraft}
           disabled={loading}
         />
-      </div>
-      <DialogFooter>
+      </SideDrawerBody>
+      <SideDrawerFooter className="flex-row justify-end">
         <Button variant="outline" disabled={loading} onClick={onCancel}>
           Cancel
         </Button>
@@ -128,9 +128,12 @@ function GoalsDraft({
           {loading && <Spinner data-icon="inline-start" />}
           {loading ? "Saving…" : "Save"}
         </Button>
-      </DialogFooter>
+      </SideDrawerFooter>
     </>
   )
 }
 
-export { SessionGoalsDialog }
+/** @deprecated Renamed `SessionGoalsDrawer` (it is a side drawer now). */
+const SessionGoalsDialog = SessionGoalsDrawer
+
+export { SessionGoalsDrawer, SessionGoalsDialog }

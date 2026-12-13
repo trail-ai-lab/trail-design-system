@@ -186,7 +186,7 @@ function GoalSwitch({
  * then one per goal — the session objective (with its text), each of
  * `standardFrameworks` (its own standard picker over the `standards` with
  * that `framework`), and WIDA speaking levels with `widaChecks`. Shared by
- * `NewSessionForm` (`goalSwitches`) and `SessionGoalsDialog`, so a session's
+ * `NewSessionForm` (`goalSwitches`) and `SessionGoalsDrawer`, so a session's
  * goals are set the same way before and after class. Standards stay picked
  * while their row is off; `sessionGoalsResult` gives what to save.
  */

@@ -51,7 +51,7 @@ function EditableGoalsDemo() {
 
 /**
  * The class overview is on top. The edit button on "Session goals" opens
- * `SessionGoalsDialog`, the new session form's goal switches: change the
+ * `SessionGoalsDrawer`, the new session form's goal switches: change the
  * objective, the CCSS or NGSS standards, or WIDA, during or after class.
  * The results then say the goals changed, and "Check again" re-checks the
  * students against the new goals.
@@ -64,9 +64,7 @@ export const EditableGoals: Story = {
     ].map((el) => el.textContent)
     await expect(sections[0]).toBe("Class overview")
     await step("Edit: switch the objective off", async () => {
-      await userEvent.click(
-        canvas.getByRole("button", { name: "Edit session goals" })
-      )
+      await userEvent.click(canvas.getByRole("button", { name: "Edit goals" }))
       const dialog = within(canvasElement.ownerDocument.body).getByRole(
         "dialog"
       )

@@ -58,3 +58,10 @@ export {
 } from "./link-provider"
 export { AppShell } from "./app-shell"
 export { ChatComposer, ChatLog, ChatRow, ChatTypingRow } from "./chat"
+export {
+  SideDrawer,
+  SideDrawerContent,
+  SideDrawerHeader,
+  SideDrawerBody,
+  SideDrawerFooter,
+} from "./side-drawer"

@@ -1,12 +1,12 @@
 "use client"
 
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  SideDrawer,
+  SideDrawerContent,
+  SideDrawerHeader,
+  SideDrawerBody,
+} from "@/components/patterns/side-drawer"
 import {
   LanguageSettingsForm,
   type LanguageSettingsValue,
@@ -43,18 +43,22 @@ function LanguageSettingsSheet({
   showProfanityFilter?: boolean
   /** Line under the title */
   description?: string
-  /** Optional trigger, e.g. <SheetTrigger asChild><Button/></SheetTrigger> */
+  /** Optional trigger, e.g. <DrawerTrigger asChild><Button/></DrawerTrigger> */
   children?: React.ReactNode
 }) {
   return (
-    <Sheet open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <SideDrawer
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    >
       {children}
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle className="font-heading">Language settings</SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6">
+      <SideDrawerContent>
+        <SideDrawerHeader>
+          <DrawerTitle>Language settings</DrawerTitle>
+          <DrawerDescription>{description}</DrawerDescription>
+        </SideDrawerHeader>
+        <SideDrawerBody>
           <LanguageSettingsForm
             value={value}
             defaultValue={defaultValue}
@@ -64,9 +68,9 @@ function LanguageSettingsSheet({
             translationLanguages={translationLanguages}
             showProfanityFilter={showProfanityFilter}
           />
-        </div>
-      </SheetContent>
-    </Sheet>
+        </SideDrawerBody>
+      </SideDrawerContent>
+    </SideDrawer>
   )
 }
 
