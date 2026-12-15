@@ -31,8 +31,8 @@ type FieldProps = Omit<
 
 /**
  * Edit a session's goals during or after class, with the same switches as
- * the new session form (`SessionGoalsFields`): checks on or off, the
- * objective, each standard set's standards and WIDA. Opened from the edit
+ * the new session form (`SessionGoalsFields`): the objective, each standard
+ * set's standards and WIDA. Opened from the edit
  * button on `GoalsPanel`'s "Session goals" (`onEditGoals`). Each time it
  * opens, the draft starts from `value`; Save gives `onSave` only the goals
  * switched on (`sessionGoalsResult`). Results checked against the old goals

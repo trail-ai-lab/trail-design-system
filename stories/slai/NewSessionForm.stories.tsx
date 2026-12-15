@@ -183,7 +183,7 @@ export const SingleStandard: Story = {
 }
 
 /** With `widaChecks`, "Session goals" says WIDA speaking levels are included:
- * they're automatic for English learners, so there's nothing to pick. */
+ * they're automatic for every student, so there's nothing to pick. */
 export const WithWida: Story = {
   args: {
     defaultClass: "Grade 4 Math",
@@ -219,8 +219,8 @@ export const StandardsLoading: Story = {
 
 /**
  * With `goalSwitches`, the teacher picks which goals this session's talk is
- * checked against. Everything is off by default: turn on "Check students'
- * talk", then each goal. Only goals switched on are sent.
+ * checked against. Every goal is listed, off by default; only goals switched
+ * on are sent.
  */
 export const GoalSwitches: Story = {
   args: {
@@ -235,9 +235,19 @@ export const GoalSwitches: Story = {
   },
   play: async ({ canvas, args, userEvent, step }) => {
     const start = canvas.getByRole("button", { name: "Start session" })
-    await step("Off: nothing is checked", async () => {
+    await step("Every goal is listed, off: nothing is checked", async () => {
+      for (const name of [
+        "Session objective",
+        "CCSS standards",
+        "NGSS standards",
+        "WIDA speaking levels",
+      ]) {
+        const goal = canvas.getByRole("switch", { name })
+        await expect(goal).toBeVisible()
+        await expect(goal).not.toBeChecked()
+      }
       await expect(
-        canvas.queryByRole("switch", { name: "Session objective" })
+        canvas.queryByRole("switch", { name: "Check students' talk" })
       ).toBeNull()
       await userEvent.click(start)
       await expect(args.onStartSession).toHaveBeenLastCalledWith(
@@ -256,15 +266,6 @@ export const GoalSwitches: Story = {
     })
     await step("Objective on: only the objective is sent", async () => {
       await userEvent.click(
-        canvas.getByRole("switch", { name: "Check students' talk" })
-      )
-      await expect(
-        canvas.getByRole("switch", { name: "CCSS standards" })
-      ).not.toBeChecked()
-      await expect(
-        canvas.getByRole("switch", { name: "NGSS standards" })
-      ).toBeVisible()
-      await userEvent.click(
         canvas.getByRole("switch", { name: "Session objective" })
       )
       await expect(
@@ -282,6 +283,18 @@ export const GoalSwitches: Story = {
             frameworks: [],
             wida: false,
           },
+        })
+      )
+    })
+    await step("Objective off again: nothing is checked", async () => {
+      await userEvent.click(
+        canvas.getByRole("switch", { name: "Session objective" })
+      )
+      await userEvent.click(start)
+      await expect(args.onStartSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          objective: "",
+          assessment: expect.objectContaining({ enabled: false }),
         })
       )
     })

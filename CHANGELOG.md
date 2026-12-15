@@ -3,6 +3,55 @@
 All notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org);
 see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
+## Unreleased
+
+## 3.17.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.17.0`.
+
+### Minor Changes
+
+- **`GoalsPanel` session goals are descriptions only:** the goal card no longer says how many
+  students met each goal ("2 of 4 students met it."), how many English learners were scored or how
+  many students made a cultural connection; the class overview and student cards still show each
+  student's results. The "Applies to every group in this session." line is gone.
+- **The new session form always lists every goal:** `SessionGoalsFields` (in `NewSessionForm`
+  `goalSwitches` and `SessionGoalsDrawer`) no longer hides the goals behind a "Check students'
+  talk" switch. The objective, each standard set and WIDA show with their own switches, still off
+  by default. `assessment.enabled` is now true when any goal is on; when it's false, hide the Goals
+  tab. Its `description` shows above the goals. Stories: **SLAI/NewSessionForm › Goal switches**,
+  **SLAI/Pages/Live › No goals**.
+- `SessionGoalCard` `culturalConnections` `students` and `total` are optional: pass `{}` to list
+  cultural connections without a tally (as `wida` already does). Its tally props still work.
+  Story: **SLAI/SessionGoalCard › Without tallies**.
+- **Summary is a tab beside Goals and Transcript; Q&A has the left panel to itself** in the Live,
+  Session review and Recording page stories. The toolbar toggle reads "Q&A", uses `PanelToggle`'s
+  default `outline` look and starts off. Compose `SessionChatCard` and `SummaryCard` directly.
+  Stories: **SLAI/Pages/Live › Open Q&A / Summary**, **SLAI/Pages/Session**,
+  **SLAI/Pages/Recording**.
+- `SessionActions`: Invite moved after the Session menu, just before End session.
+- **WIDA is for every student, not only English learners.** The new session form, the session goals
+  drawer and the goal card say so. `StudentProgressView` charts a student's WIDA levels even with
+  `isNativeEnglish`.
+- `ProgressChart` draws WIDA on its whole scale, levels 1 to 6 (it was set up for 1.5 to 5).
+- **`GoalsPanel` without a standard** (only a session objective or WIDA) leaves out the standard column
+  and the "CCSS · No verdict" badges. `OverviewStudent.standard` is optional, and `StudentInsightCard`
+  takes `hideStandard`. Story: **SLAI/GoalsPanel › Only WIDA**.
+- **`EditStudentDialog` no longer asks for language or English learner status:** it has name, other
+  spellings and grade. `onSubmit` still sends `language`, `englishLearner` and `isNativeEnglish` as
+  they were saved, so an edit never clears them. `StudentRosterTable` drops its "Native English" /
+  "English learner" badges and leaves out the Language column when no student has one. Stories:
+  **SLAI/EditStudentDialog**, **SLAI/StudentRosterTable › Without languages**.
+
+### Deprecated
+
+- `RosterStudentFields` `language`, `englishLearner` and `isNativeEnglish`: no longer asked for; they
+  repeat the student's saved values until the next major.
+- `GoalsPanel` `callout` (the blue group note): leave it out; the Summary tab says what the group
+  discussed. It works until the next major.
+- `SummaryQaPanel`: use `SessionChatCard` for Q&A and `SummaryCard` in a tab. It works until the
+  next major.
+
 ## 3.16.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.16.0`.

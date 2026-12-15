@@ -17,11 +17,8 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Select,
   SelectContent,
@@ -47,21 +44,13 @@ const GRADES = [
   })),
 ]
 
-type EnglishStatus = "learner" | "native" | typeof NOT_SET
-
-const ENGLISH_OPTIONS: Array<{ value: EnglishStatus; label: string }> = [
-  { value: "learner", label: "English learner" },
-  { value: "native", label: "Native English speaker" },
-  { value: NOT_SET, label: "Not set" },
-]
-
 /**
  * Edits a roster student: display name, other spellings (aliases — names
- * typed on devices or given to speakers that should link to them), primary
- * language, grade (Kindergarten to Grade 12; any other value already saved
- * is kept as an option) and whether they're an English learner, a native
- * English speaker or not set. Only English learners get a WIDA level, so
- * "Not set" is never saved as either answer (`englishLearner: null`).
+ * typed on devices or given to speakers that should link to them) and grade
+ * (Kindergarten to Grade 12; any other value already saved is kept as an
+ * option). It doesn't ask for their language or whether they're an English
+ * learner: every student gets a WIDA level. Values already saved for those
+ * are submitted unchanged.
  */
 function EditStudentDialog({
   trigger,
@@ -124,15 +113,7 @@ function EditStudentForm({
   const [aliases, setAliases] = React.useState(
     (student.aliases ?? []).join(", ")
   )
-  const [language, setLanguage] = React.useState(student.language ?? "")
   const [grade, setGrade] = React.useState(student.grade || NOT_SET)
-  const [english, setEnglish] = React.useState<EnglishStatus>(
-    student.isNativeEnglish === true
-      ? "native"
-      : student.isNativeEnglish === false
-        ? "learner"
-        : NOT_SET
-  )
   // A grade saved another way ("Grade 7", "3rd") stays pickable as it is
   const grades =
     GRADES.some((g) => g.value === grade) || grade === NOT_SET
@@ -152,10 +133,14 @@ function EditStudentForm({
             .split(",")
             .map((alias) => alias.trim())
             .filter(Boolean),
-          language: language.trim() || undefined,
           grade: grade === NOT_SET ? undefined : grade,
-          englishLearner: english === NOT_SET ? null : english === "learner",
-          isNativeEnglish: english === "native",
+          // Not asked for: passed through as saved
+          language: student.language,
+          englishLearner:
+            student.isNativeEnglish === undefined
+              ? null
+              : !student.isNativeEnglish,
+          isNativeEnglish: student.isNativeEnglish === true,
         })
       }}
     >
@@ -190,72 +175,32 @@ function EditStudentForm({
             student.
           </FieldDescription>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field>
-            <FieldLabel htmlFor={`${uid}-language`}>
-              Language
-              <span className="font-normal text-muted-foreground">
-                — optional
-              </span>
-            </FieldLabel>
-            <Input
-              id={`${uid}-language`}
-              maxLength={40}
-              value={language}
-              disabled={loading}
-              onChange={(event) => setLanguage(event.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${uid}-grade`}>
-              Grade
-              <span className="font-normal text-muted-foreground">
-                — optional
-              </span>
-            </FieldLabel>
-            <Select value={grade} disabled={loading} onValueChange={setGrade}>
-              <SelectTrigger id={`${uid}-grade`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value={NOT_SET}>Not set</SelectItem>
-                  {grades.map((g) => (
-                    <SelectItem key={g.value} value={g.value}>
-                      {g.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
-        <FieldSet>
-          <FieldLegend variant="label">English</FieldLegend>
+        <Field>
+          <FieldLabel htmlFor={`${uid}-grade`}>
+            Grade
+            <span className="font-normal text-muted-foreground">
+              — optional
+            </span>
+          </FieldLabel>
+          <Select value={grade} disabled={loading} onValueChange={setGrade}>
+            <SelectTrigger id={`${uid}-grade`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value={NOT_SET}>Not set</SelectItem>
+                {grades.map((g) => (
+                  <SelectItem key={g.value} value={g.value}>
+                    {g.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
           <FieldDescription>
-            Only English learners get a WIDA speaking level.
+            WIDA levels are rated for this grade.
           </FieldDescription>
-          <RadioGroup
-            value={english}
-            disabled={loading}
-            onValueChange={(value) => setEnglish(value as EnglishStatus)}
-          >
-            {ENGLISH_OPTIONS.map((option) => (
-              <Field key={option.value} orientation="horizontal">
-                <RadioGroupItem
-                  value={option.value}
-                  id={`${uid}-english-${option.value}`}
-                />
-                <FieldLabel
-                  htmlFor={`${uid}-english-${option.value}`}
-                  className="font-normal"
-                >
-                  {option.label}
-                </FieldLabel>
-              </Field>
-            ))}
-          </RadioGroup>
-        </FieldSet>
+        </Field>
       </FieldGroup>
       <DialogFooter>
         <Button

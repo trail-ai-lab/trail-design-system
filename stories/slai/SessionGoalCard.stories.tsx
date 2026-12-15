@@ -67,6 +67,20 @@ export const AllGoals: Story = {
   },
 }
 
+/** Descriptions only, as `GoalsPanel` shows it: no tallies. */
+export const WithoutTallies: Story = {
+  args: {
+    ...SeveralStandards.args,
+    standards: SeveralStandards.args?.standards?.map((standard) => ({
+      ...standard,
+      counts: undefined,
+    })),
+    counts: undefined,
+    wida: {},
+    culturalConnections: {},
+  },
+}
+
 /** Collapsed: the objective and a badge per goal. */
 export const AllGoalsCollapsed: Story = {
   args: { ...AllGoals.args, defaultOpen: false },

@@ -23,8 +23,9 @@ import {
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 
 /**
- * The live-session action cluster: Invite, a Session menu (add activity /
- * course materials / language settings), and End session, which asks for confirmation first.
+ * The live-session action cluster: a Session menu (add activity / course
+ * materials / language settings), Invite, and End session, which asks for
+ * confirmation first.
  * Rendered in the AppShell toolbar on the Live pages. Each handler is optional so pages can expose only
  * the actions that apply to their state (e.g. waiting-for-groups omits the
  * Session menu).
@@ -63,10 +64,6 @@ function SessionActions({
       data-slot="session-actions"
       className={cn("flex items-center gap-2", className)}
     >
-      <Button onClick={onInviteStudents}>
-        <QrCodeIcon data-icon="inline-start" />
-        Invite
-      </Button>
       {(onAddActivity ||
         onOpenMaterials ||
         onOpenLanguageSettings ||
@@ -127,6 +124,10 @@ function SessionActions({
           }}
         />
       )}
+      <Button onClick={onInviteStudents}>
+        <QrCodeIcon data-icon="inline-start" />
+        Invite
+      </Button>
       <div aria-hidden className="h-5 w-px shrink-0 self-center bg-border" />
       <ConfirmDialog
         trigger={

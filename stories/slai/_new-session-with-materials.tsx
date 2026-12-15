@@ -15,9 +15,8 @@ const INITIAL_LIBRARY: Record<string, CourseMaterial[]> = {
 }
 
 /**
- * `NewSessionForm` as SLAI shows it: goal switches (off until the teacher
- * turns on "Check students' talk"), CCSS and NGSS standards each under
- * their own switch, WIDA levels, and `UploadMaterialsSheet` wired the way
+ * `NewSessionForm` as SLAI shows it: every goal listed with its switch off
+ * (the objective, CCSS and NGSS standards, WIDA levels), and `UploadMaterialsSheet` wired the way
  * an app would: Upload opens the sheet for the picked class, new files join
  * that class's library and are pre-selected for the session being created.
  */

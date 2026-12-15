@@ -27,10 +27,10 @@ const meta: Meta<typeof SessionGoalsFields> = {
 export default meta
 type Story = StoryObj<typeof SessionGoalsFields>
 
-/** Off by default, as on the new session form. */
+/** Every goal listed and off, as on the new session form. */
 export const Default: Story = {}
 
-/** A session's goals: checks on, the objective, a CCSS standard and WIDA. */
+/** A session's goals: the objective, a CCSS standard and WIDA. */
 export const WithGoals: Story = { args: { defaultValue: SAMPLE_GOALS } }
 
 /** Every set's picker takes one standard. */

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect } from "storybook/test"
 
 import { SessionActions } from "@/components/slai/session-actions"
 
@@ -12,7 +13,8 @@ const meta: Meta<typeof SessionActions> = {
 export default meta
 type Story = StoryObj<typeof SessionActions>
 
-/** Full action set for an active session. */
+/** Full action set for an active session: Invite sits just before End
+ * session. */
 export const ActiveSession: Story = {
   args: {
     onAddActivity: () => {},
@@ -20,6 +22,10 @@ export const ActiveSession: Story = {
     onOpenLanguageSettings: () => {},
     onInviteStudents: () => {},
     onEndSession: () => {},
+  },
+  play: async ({ canvas }) => {
+    const names = canvas.getAllByRole("button").map((b) => b.textContent)
+    await expect(names).toEqual(["Session", "Invite", "End session"])
   },
 }
 

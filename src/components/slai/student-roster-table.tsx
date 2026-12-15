@@ -292,6 +292,8 @@ function StudentRosterTable({
 }) {
   const showVoiceprints = Boolean(onAddVoiceprint)
   const hasMenu = Boolean(onEdit || onRemove || onDelete || onAddVoiceprint)
+  // Only an imported list gives languages; without any, no column
+  const showLanguage = students.some((s) => s.language)
   const showSessions = students.some((s) => s.sessionCount !== undefined)
 
   return (
@@ -351,7 +353,11 @@ function StudentRosterTable({
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead className="hidden md:table-cell">Language</TableHead>
+                {showLanguage && (
+                  <TableHead className="hidden md:table-cell">
+                    Language
+                  </TableHead>
+                )}
                 <TableHead className="hidden sm:table-cell">Grade</TableHead>
                 {showVoiceprints && <TableHead>Voiceprint</TableHead>}
                 {showSessions && (
@@ -397,17 +403,11 @@ function StudentRosterTable({
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground md:table-cell">
-                    <span className="flex items-center gap-2">
+                  {showLanguage && (
+                    <TableCell className="hidden text-muted-foreground md:table-cell">
                       {student.language ?? "—"}
-                      {student.isNativeEnglish === true && (
-                        <Badge variant="secondary">Native English</Badge>
-                      )}
-                      {student.isNativeEnglish === false && (
-                        <Badge variant="secondary">English learner</Badge>
-                      )}
-                    </span>
-                  </TableCell>
+                    </TableCell>
+                  )}
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {student.grade ?? "—"}
                   </TableCell>

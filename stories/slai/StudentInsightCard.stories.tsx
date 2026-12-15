@@ -102,7 +102,7 @@ export const WithWida: Story = {
   },
 }
 
-/** An English learner's WIDA level, shown neutrally (a level, not a
+/** A student's WIDA level, shown neutrally (a level, not a
  * verdict): each criterion with its level and the student's English words,
  * and the functions heard. WIDA never adds the "Not yet" border. */
 export const WidaCriteria: Story = {

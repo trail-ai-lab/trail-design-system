@@ -221,10 +221,12 @@ function ClassStudentsPage({
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         student={editing}
-        onSubmit={(fields) => {
+        onSubmit={({ name, aliases, grade }) => {
           setStudents((list) =>
             list
-              .map((s) => (s.id === editing?.id ? { ...s, ...fields } : s))
+              .map((s) =>
+                s.id === editing?.id ? { ...s, name, aliases, grade } : s
+              )
               .sort(byName)
           )
           setEditing(null)

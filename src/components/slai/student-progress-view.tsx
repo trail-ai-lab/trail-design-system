@@ -55,7 +55,6 @@ function StudentProgressView({
   insightVariant?: "info" | "warning"
   className?: string
 }) {
-  const native = Boolean(student.isNativeEnglish)
   const present = student.sessions.filter((s) => !s.absent)
   const measured = (metric: ProgressMetric) =>
     present.some((s) => metricValue(s, metric) !== null)
@@ -66,7 +65,7 @@ function StudentProgressView({
       { value: "participation", label: "Participation" },
       { value: "academic", label: "Academic language" },
     ] as const
-  ).filter((m) => !(m.value === "wida" && native) && measured(m.value))
+  ).filter((m) => measured(m.value))
   const [selected, setMetric] = React.useState<ProgressMetric>()
   const metric =
     metrics.find((m) => m.value === selected)?.value ?? metrics[0]?.value
@@ -104,7 +103,7 @@ function StudentProgressView({
                 WIDA {wida.toFixed(1)} · {widaLabel(wida)}
               </Badge>
             ) : (
-              (wida === null || native) && (
+              (wida === null || student.isNativeEnglish) && (
                 <Badge variant="outline">Native English</Badge>
               )
             )}
@@ -168,7 +167,6 @@ function StudentProgressView({
                         sessionLabels={sessionLabels}
                         metric={m.value}
                         standardLabel={standardLabel}
-                        isNativeEnglish={native}
                         studentName={student.name}
                       />
                     </TabsContent>

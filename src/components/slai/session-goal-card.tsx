@@ -42,25 +42,27 @@ function tally(counts: GoalCounts, subject: string) {
   return parts.join(" ")
 }
 
-/** How the session's English learners did on WIDA, for the goal card. */
+/** How the session's students did on WIDA, for the goal card. */
 export interface SessionGoalWida {
-  /** English learners with a WIDA level; omit before any results to list
+  /** Students with a WIDA level; omit before any results to list
    * WIDA as a goal without a tally */
   scored?: number
   /** Their mean level, e.g. 3.1 */
   average?: number
 }
 
-/** How many students tied the topic to their own lives. */
+/** How many students tied the topic to their own lives; omit both to list
+ * cultural connections without a tally. */
 export interface SessionGoalCultural {
-  students: number
-  total: number
+  students?: number
+  total?: number
 }
 
 /**
  * Every goal of the session, one row each: the teacher's objective, each
  * standard with its description, WIDA and cultural connections, with how
- * many students met each one. Collapsed it shows the objective (or the
+ * many students met each one when tallies are passed (`GoalsPanel` passes
+ * none). Collapsed it shows the objective (or the
  * first standard's heading) and a badge per goal; open, it says how many
  * goals there are and lists them. Collapsible; open by default.
  *
@@ -92,7 +94,7 @@ function SessionGoalCard({
   /** Students per overall outcome. With one standard and no per-standard
    * counts, it is that standard's tally; with several, it sums them up. */
   counts?: GoalCounts
-  /** WIDA results, when English learners are scored */
+  /** WIDA results, when students are scored on WIDA */
   wida?: SessionGoalWida
   /** Cultural connections made, when they are looked for */
   culturalConnections?: SessionGoalCultural
@@ -195,8 +197,8 @@ function SessionGoalCard({
                 wida.scored === undefined
                   ? undefined
                   : wida.scored === 0
-                    ? "No English learners scored."
-                    : `${wida.scored} English ${wida.scored === 1 ? "learner" : "learners"} scored${
+                    ? "No students scored."
+                    : `${wida.scored} ${wida.scored === 1 ? "student" : "students"} scored${
                         wida.average !== undefined
                           ? `, average level ${wida.average.toFixed(1)} (${widaLabel(wida.average)})`
                           : ""
@@ -208,7 +210,12 @@ function SessionGoalCard({
             <GoalRow
               label="Cultural connections"
               text="Students tying the topic to their own lives, families or communities."
-              outcome={`${culturalConnections.students} of ${culturalConnections.total} made one.`}
+              outcome={
+                culturalConnections.students === undefined ||
+                culturalConnections.total === undefined
+                  ? undefined
+                  : `${culturalConnections.students} of ${culturalConnections.total} made one.`
+              }
             />
           )}
         </CollapsibleContent>

@@ -10,9 +10,11 @@ import { SummaryCard } from "@/components/slai/summary-card"
 export type SummaryQaTab = "summary" | "qa"
 
 /**
- * The AI side panel shared by Live and Session review: Q&A and Summary as
- * tabs, Q&A first and open by default, always in the left-hand column (AI on
- * the left, content on the right).
+ * Q&A and Summary as tabs in one panel, Q&A first and open by default.
+ *
+ * @deprecated Live and Session review show them apart: `SessionChatCard` on
+ * the left behind a "Q&A" `PanelToggle`, and `SummaryCard` as a tab beside
+ * Goals and Transcript.
  */
 function SummaryQaPanel({
   summary,

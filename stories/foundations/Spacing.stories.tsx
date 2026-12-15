@@ -34,7 +34,7 @@ const LAYOUT_TOKENS = [
   {
     name: "--shell-panel-h",
     value: "60svh",
-    use: "Height of a stacked panel (Summary & Q&A, analysis tabs) below lg, e.g. h-(--shell-panel-h) lg:h-full",
+    use: "Height of a stacked panel (Q&A, analysis tabs) below lg, e.g. h-(--shell-panel-h) lg:h-full",
   },
 ]
 

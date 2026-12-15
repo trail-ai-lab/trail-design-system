@@ -41,7 +41,7 @@ export const Warning: Story = {
   },
 }
 
-/** No WIDA metric for native English speakers. */
+/** No WIDA chart while none of their sessions were rated. */
 export const NativeEnglish: Story = { args: { student: LIAM } }
 
 /**

@@ -39,7 +39,7 @@ export const Default: Story = {
   play: async ({ canvasElement, args, userEvent }) => {
     const drawer = within(canvasElement.ownerDocument.body).getByRole("dialog")
     await expect(
-      within(drawer).getByRole("switch", { name: "Check students' talk" })
+      within(drawer).getByRole("switch", { name: "Session objective" })
     ).toBeChecked()
     await userEvent.click(
       within(drawer).getByRole("switch", { name: "NGSS standards" })

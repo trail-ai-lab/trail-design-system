@@ -72,12 +72,12 @@ const NEW_CLASS = "__new_class__"
  * A "Session goals" section always has a free-text session objective
  * (optional); with `standards` it also picks the standards (e.g. CCSS) the
  * session works on — any number, all optional. With `widaChecks` it says
- * that English learners also get a WIDA speaking level.
+ * that every student also gets a WIDA speaking level.
  *
  * With `goalSwitches` the teacher picks which goals this session's talk is
- * checked against: a master "Check students' talk" switch, then one switch
- * per goal (the objective, each of `standardFrameworks`, WIDA), all off by
- * default. Only goals switched on reach `onStartSession`.
+ * checked against: every goal is listed with its own switch (the objective,
+ * each of `standardFrameworks`, WIDA), all off by default. Only goals switched
+ * on reach `onStartSession`; with none on, `assessment.enabled` is false.
  *
  * Give it the page's full width: a wide card has two columns, a narrow one
  * stacks them.
@@ -190,12 +190,12 @@ function NewSessionForm({
   onStandardGradeChange?: (grade: number) => void
   /** A session works on one standard at most: picks one instead of several */
   singleStandard?: boolean
-  /** Checks also rate English learners' speaking on WIDA; says so under the
+  /** Checks also rate every student's speaking on WIDA; says so under the
    * goals. Nothing to pick: it's automatic */
   widaChecks?: boolean
   /**
-   * Each goal gets a switch, off by default, under a master "Check students'
-   * talk" switch; only goals switched on are checked and sent
+   * Lists every goal with its own switch, off by default; only goals switched
+   * on are checked and sent
    */
   goalSwitches?: boolean
   /** With `goalSwitches`, one row per standard set, picking from the
@@ -294,9 +294,8 @@ function NewSessionForm({
     "What students should be able to say or do by the end, in your words."
   const wida = (
     <>
-      English learners also get a WIDA level (1–6) for the English they speak,
-      rated for their grade. Mark who is an English learner on the class&apos;s
-      Students page.
+      Every student also gets a WIDA level (1–6) for the English they speak,
+      rated for their grade. Set grades on the class&apos;s Students page.
     </>
   )
 

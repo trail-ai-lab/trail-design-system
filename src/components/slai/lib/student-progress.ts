@@ -50,6 +50,8 @@ export interface StudentProgressData {
   id: string
   name: string
   primaryLanguage?: string
+  /** Shows a "Native English" badge while the student has no WIDA level.
+   * Their levels chart like anyone's; leave it out when it isn't known. */
   isNativeEnglish?: boolean
   sessions: StudentSessionData[]
 }

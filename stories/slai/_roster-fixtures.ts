@@ -2,8 +2,8 @@ import type { UnlinkedName } from "@/components/slai/names-to-link-card"
 import type { RosterTableStudent } from "@/components/slai/lib/roster"
 
 /** The grade 4 class's roster: the same six students as the session, goals
- * and progress stories. Diego's English learner status isn't set yet, and
- * Diego has no voiceprint, so Live can't name Diego. */
+ * and progress stories. Diego has no voiceprint, so Live can't name
+ * Diego. */
 export const CLASS_ROSTER: RosterTableStudent[] = [
   {
     id: "diego",

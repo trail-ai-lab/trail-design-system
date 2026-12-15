@@ -217,10 +217,10 @@ function ProgressChart({
 
   const standard = metric === "standard"
   const domain: [number, number] =
-    metric === "wida" ? [1.5, 5] : standard ? [-0.1, 1.2] : [0, 100]
+    metric === "wida" ? [0.8, 6.2] : standard ? [-0.1, 1.2] : [0, 100]
   const ticks =
     metric === "wida"
-      ? [2, 3, 4, 5]
+      ? [1, 2, 3, 4, 5, 6]
       : standard
         ? [0, 0.5, 1]
         : [0, 25, 50, 75, 100]

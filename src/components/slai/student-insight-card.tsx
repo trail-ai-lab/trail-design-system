@@ -87,8 +87,8 @@ export interface StudentWidaCriterion {
 }
 
 /**
- * An English learner's WIDA speaking level. WIDA levels describe where a
- * learner is, not whether they passed, so it shows neutrally ("2.3
+ * A student's WIDA speaking level. WIDA levels describe where a
+ * student is, not whether they passed, so it shows neutrally ("2.3
  * Emerging"), never as Met / Partial / Not yet.
  */
 export interface StudentWidaLevel {
@@ -128,9 +128,9 @@ export interface StudentInsight {
   standards?: StudentStandardResult[]
   /** The result on the session objective, when it is checked too */
   objective?: StudentGoalResult
-  /** WIDA speaking level, when English learners are rated; null for a
-   * native English speaker (a "Native English" badge). Omit when WIDA isn't
-   * rated. */
+  /** WIDA speaking level, when students are rated. Omit when WIDA isn't
+   * rated. null, for a native English speaker left unrated, shows a "Native
+   * English" badge. */
   widaLevel?: StudentWidaLevel | null
   /** @deprecated Use `widaLevel`: this shows the level as a verdict color
    * and counts it toward "Not yet". Ignored when `widaLevel` is given. */
@@ -179,6 +179,7 @@ function StudentInsightCard({
   defaultOpen = false,
   onOpenChange,
   onPlayEvidence,
+  hideStandard = false,
   className,
 }: {
   student: StudentInsight
@@ -187,6 +188,9 @@ function StudentInsightCard({
   /** The session's standard, e.g. "7.RP.2a", for the section title when
    * there is one standard (no `standards`) */
   standardCode?: string
+  /** The session has no standard (only an objective or WIDA): leaves out the
+   * "{standardLabel} · No verdict" badge */
+  hideStandard?: boolean
   /** @deprecated No effect: the card no longer has a participation bar. */
   maxWords?: number
   /** @deprecated No effect: the card no longer has a participation bar. */
@@ -336,9 +340,11 @@ function StudentInsightCard({
                   reasoning={standard.reasoning}
                 />
               ) : (
-                <Badge variant="outline" className="text-muted-foreground">
-                  {standardLabel} · {standard.noVerdictReason ?? "No verdict"}
-                </Badge>
+                !hideStandard && (
+                  <Badge variant="outline" className="text-muted-foreground">
+                    {standardLabel} · {standard.noVerdictReason ?? "No verdict"}
+                  </Badge>
+                )
               )}
               {hasDetail && (
                 <ChevronDownIcon

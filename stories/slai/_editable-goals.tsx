@@ -3,6 +3,7 @@ import * as React from "react"
 import type { GoalsPanel } from "@/components/slai/goals-panel"
 import { SessionGoalsDrawer } from "@/components/slai/session-goals-drawer"
 import {
+  NO_ASSESSMENT,
   sessionGoalsResult,
   type SessionGoalsResult,
   type SessionGoalsValue,
@@ -22,6 +23,13 @@ export const SAMPLE_GOALS: SessionGoalsValue = {
   },
   objective: OBJECTIVE,
   standardCodes: [GOAL.code],
+}
+
+/** A session started with every goal off */
+export const NO_GOALS: SessionGoalsValue = {
+  assessment: NO_ASSESSMENT,
+  objective: "",
+  standardCodes: [],
 }
 
 const OPTIONS = {
@@ -48,10 +56,14 @@ const keyOf = (goals: SessionGoalsResult) => JSON.stringify(goals)
  * A session's goals as a page story keeps them: `GoalsPanel` props (the
  * goals, the edit button, "changed since these results" once they're
  * edited) and the `SessionGoalsDrawer` that edits them. Checking again
- * clears the stale note.
+ * clears the stale note. With every goal off (`checksOff`), pages hide the
+ * Goals tab.
  */
-export function useEditableGoals({ onCheck }: { onCheck?: () => void } = {}) {
-  const [value, setValue] = React.useState(SAMPLE_GOALS)
+export function useEditableGoals({
+  onCheck,
+  initial = SAMPLE_GOALS,
+}: { onCheck?: () => void; initial?: SessionGoalsValue } = {}) {
+  const [value, setValue] = React.useState(initial)
   const [open, setOpen] = React.useState(false)
   const saved = sessionGoalsResult(value, OPTIONS)
   const [checkedKey, setCheckedKey] = React.useState(() => keyOf(saved))
@@ -82,9 +94,9 @@ export function useEditableGoals({ onCheck }: { onCheck?: () => void } = {}) {
     ...(checksOff && {
       students: [],
       blocked: {
-        title: "Student checks are off",
+        title: "No goals on",
         description:
-          "This session doesn't check students' talk. Edit the session goals to turn checks on.",
+          "Edit the session goals to choose what students' talk is checked against.",
       },
     }),
   } satisfies Partial<React.ComponentProps<typeof GoalsPanel>>

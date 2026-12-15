@@ -39,8 +39,10 @@ export interface OverviewStudent {
   /** @deprecated Use `widaLevel`: this shows WIDA as a verdict color.
    * Ignored when `widaLevel` is given. */
   wida?: Verdict | null
-  /** Null when there wasn't enough to judge (e.g. the student barely spoke) */
-  standard: Verdict | null
+  /** Null when there wasn't enough to judge (e.g. the student barely spoke).
+   * Leave it out when the session has no standard: with no student's set, the
+   * standard column is hidden. */
+  standard?: Verdict | null
   /** Verdict per standard code, for the grid's `standardCodes` columns */
   standards?: Record<string, Verdict | null>
 }
@@ -127,6 +129,9 @@ function ClassOverviewGrid({
   const showWida = students.some(
     (student) => student.widaLevel !== undefined || student.wida !== undefined
   )
+  const showStandard = students.some(
+    (student) => student.standard !== undefined
+  )
   return (
     <Card
       data-slot="class-overview-grid"
@@ -155,26 +160,26 @@ function ClassOverviewGrid({
                   WIDA
                 </TableHead>
               )}
-              {standardCodes && standardCodes.length > 0 ? (
-                standardCodes.map((code) => (
-                  <TableHead
-                    key={code}
-                    className="h-auto py-2 text-xs text-muted-foreground @lg:text-sm"
-                  >
-                    <span className="flex flex-col leading-tight">
-                      <span className="text-xs">{standardLabel}</span>
-                      <span className="tabular-nums">{code}</span>
-                    </span>
-                  </TableHead>
-                ))
-              ) : (
-                <TableHead
-                  className="text-xs text-muted-foreground @lg:text-sm"
-                  title="Content standard"
-                >
-                  {standardLabel}
-                </TableHead>
-              )}
+              {standardCodes && standardCodes.length > 0
+                ? standardCodes.map((code) => (
+                    <TableHead
+                      key={code}
+                      className="h-auto py-2 text-xs text-muted-foreground @lg:text-sm"
+                    >
+                      <span className="flex flex-col leading-tight">
+                        <span className="text-xs">{standardLabel}</span>
+                        <span className="tabular-nums">{code}</span>
+                      </span>
+                    </TableHead>
+                  ))
+                : showStandard && (
+                    <TableHead
+                      className="text-xs text-muted-foreground @lg:text-sm"
+                      title="Content standard"
+                    >
+                      {standardLabel}
+                    </TableHead>
+                  )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -231,23 +236,23 @@ function ClassOverviewGrid({
                     )}
                   </TableCell>
                 )}
-                {standardCodes && standardCodes.length > 0 ? (
-                  standardCodes.map((code) => (
-                    <TableCell key={code}>
-                      <VerdictCell
-                        verdict={student.standards?.[code] ?? null}
-                        emptyLabel="No verdict"
-                      />
-                    </TableCell>
-                  ))
-                ) : (
-                  <TableCell>
-                    <VerdictCell
-                      verdict={student.standard}
-                      emptyLabel="No verdict"
-                    />
-                  </TableCell>
-                )}
+                {standardCodes && standardCodes.length > 0
+                  ? standardCodes.map((code) => (
+                      <TableCell key={code}>
+                        <VerdictCell
+                          verdict={student.standards?.[code] ?? null}
+                          emptyLabel="No verdict"
+                        />
+                      </TableCell>
+                    ))
+                  : showStandard && (
+                      <TableCell>
+                        <VerdictCell
+                          verdict={student.standard}
+                          emptyLabel="No verdict"
+                        />
+                      </TableCell>
+                    )}
               </TableRow>
             ))}
           </TableBody>

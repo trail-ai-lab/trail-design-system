@@ -38,7 +38,8 @@ const meta: Meta<typeof SummaryQaPanel> = {
 export default meta
 type Story = StoryObj<typeof SummaryQaPanel>
 
-/** Q&A is the first tab and opens by default. */
+/** Deprecated: pages show Q&A and Summary apart (see SLAI/Pages/Live). Q&A is
+ * the first tab and opens by default. */
 export const QaTab: Story = {}
 
 export const SummaryTab: Story = { args: { defaultValue: "summary" } }

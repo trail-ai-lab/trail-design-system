@@ -11,8 +11,11 @@ import { AppShell } from "@/components/slai/app-shell"
 import { AudioPlayerCard } from "@/components/slai/audio-player-card"
 import type { DiarizationState } from "@/components/slai/diarization-panel"
 import type { RecordedEntry } from "@/components/slai/recorded-transcript-card"
-import type { ChatMessage } from "@/components/slai/session-chat"
-import { SummaryQaPanel } from "@/components/slai/summary-qa-panel"
+import {
+  SessionChatCard,
+  type ChatMessage,
+} from "@/components/slai/session-chat"
+import { SummaryCard } from "@/components/slai/summary-card"
 import { useDemoChat, useDemoSummary } from "./_ai-demo"
 import { PageSidebar } from "./_page-fixtures"
 import { ReviewTranscript, ViewLanguagePicker } from "./_review-parts"
@@ -86,18 +89,21 @@ function demoAnswer(question: string): Omit<ChatMessage, "id"> {
 
 /**
  * Review of a saved recording (the sidebar's "Recordings"): its audio,
- * Summary & Q&A on the left and the transcript on the right — the session
+ * Transcript and Summary tabs, and Q&A on the left once opened — the session
  * review's layout for a single recording outside a session. Nothing names
  * the file: the breadcrumb already does.
  */
 function RecordingPage({
   speakers,
   showSpeakers = false,
+  defaultQaVisible = false,
 }: {
   speakers: DiarizationState
   showSpeakers?: boolean
+  defaultQaVisible?: boolean
 }) {
-  const [qaVisible, setQaVisible] = React.useState(true)
+  const [tab, setTab] = React.useState("transcript")
+  const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
   const [audioVisible, setAudioVisible] = React.useState(true)
   // Q&A and the summary stream in; answers cite, rate and suggest follow-ups.
   const chat = useDemoChat({ [SCOPE]: CHAT }, demoAnswer)(SCOPE)
@@ -109,7 +115,10 @@ function RecordingPage({
     const entry = ENTRIES.find((line) =>
       source.includes(line.translation ?? line.original)
     )
-    if (entry) setHighlightedEntryId(entry.id)
+    if (entry) {
+      setTab("transcript")
+      setHighlightedEntryId(entry.id)
+    }
   }
   return (
     <AppShell
@@ -121,13 +130,9 @@ function RecordingPage({
       }
       toolbar={
         <div className="ml-auto flex items-center gap-2">
-          <PanelToggle
-            variant="primary"
-            pressed={qaVisible}
-            onPressedChange={setQaVisible}
-          >
+          <PanelToggle pressed={qaVisible} onPressedChange={setQaVisible}>
             <MessagesSquareIcon data-icon="inline-start" />
-            Summary &amp; Q&amp;A
+            Q&amp;A
           </PanelToggle>
           <PanelToggle pressed={audioVisible} onPressedChange={setAudioVisible}>
             <AudioLinesIcon data-icon="inline-start" />
@@ -153,29 +158,23 @@ function RecordingPage({
             )}
           >
             {qaVisible && (
-              <SummaryQaPanel
+              <SessionChatCard
                 className="h-(--shell-panel-h) lg:h-full"
-                summary={{
-                  summary: summary.summary ?? SUMMARY,
-                  loading: summary.loading,
-                  streaming: summary.streaming,
-                  onRegenerate: summary.summarize,
-                }}
-                chat={{
-                  ...chat,
-                  welcomeMessage: "Hi, how can I help you today?",
-                  placeholder: "Ask about this recording…",
-                  thinkingLabel: "Reading the recording's transcript",
-                  onSourceClick: showSource,
-                }}
+                {...chat}
+                welcomeMessage="Hi, how can I help you today?"
+                placeholder="Ask about this recording…"
+                thinkingLabel="Reading the recording's transcript"
+                onSourceClick={showSource}
               />
             )}
             <Tabs
-              defaultValue="transcript"
+              value={tab}
+              onValueChange={setTab}
               className="h-(--shell-panel-h) min-h-0 lg:h-full"
             >
               <TabsList className="w-full">
                 <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                <TabsTrigger value="summary">Summary</TabsTrigger>
               </TabsList>
               <TabsContent value="transcript" className="min-h-0">
                 <ReviewTranscript
@@ -198,6 +197,15 @@ function RecordingPage({
                   defaultShowSpeakers={showSpeakers}
                   defaultState={speakers}
                   highlightedEntryId={highlightedEntryId}
+                />
+              </TabsContent>
+              <TabsContent value="summary" className="min-h-0">
+                <SummaryCard
+                  className="h-full"
+                  summary={summary.summary ?? SUMMARY}
+                  loading={summary.loading}
+                  streaming={summary.streaming}
+                  onRegenerate={summary.summarize}
                 />
               </TabsContent>
             </Tabs>
@@ -245,6 +253,7 @@ export const SpeakersIdle: Story = {
  * once it's done come Copy, Ask again, the rating and follow-ups. A
  * citation's "Show in transcript" highlights its line. */
 export const AskAQuestion: Story = {
+  args: { defaultQaVisible: true },
   play: async ({ canvas, userEvent }) => {
     const qa = within(canvas.getByRole("log", { name: "Conversation" }))
     await userEvent.click(

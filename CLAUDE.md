@@ -25,7 +25,7 @@
   - **Live** (nav item "Live session", page stories `SLAI/Pages/Live`) — used during class: watching groups, live transcript, quick summary/Q&A. Glanceable and low-friction. The nav item shows a "Running" marker while a session runs.
   - **Session review** (opened from the sidebar's "Classes" tree, page stories `SLAI/Pages/Session`) — used after class: recordings, one transcript (its Speakers switch shows who spoke), goal verdicts and WIDA levels, summary, Q&A. Deeper analysis.
 - Keep the two modes structurally consistent:
-  - Layout: AI panels (Summary, Q&A) on the left, primary content (live transcript / analysis tabs) on the right.
+  - Layout: Q&A on the left, closed until its toolbar toggle opens it; primary content on the right as tabs (Goals, Transcript, Summary, …), full width while Q&A is closed.
   - Recording time is per group: in Live it sits beside the transcript title (`TranscriptGroup.recordedSeconds`, pauses excluded) — no session-wide timer in the toolbar. A single-recording page (quick recording) keeps its `RecordingTimer compact` in the toolbar. Timing never goes in the breadcrumb title.
   - Page titles use `PageBreadcrumb`; page stories use the shared `PageSidebar` from `stories/slai/_page-fixtures.tsx`.
 - Irreversible or disruptive actions (end session, delete, discard, reset an invite link) always go through `ConfirmDialog` / `DeleteConfirmDialog`.
@@ -74,7 +74,7 @@
 - **Select items** always sit inside a `SelectGroup` (it carries the list's padding; `SelectContent` has none), as in the Showcase. An action item at the end ("+ New class") goes in its own `SelectGroup` after a `SelectSeparator`.
 - **Label–value facts** (a recording's name/duration/size, event details) use `DetailList` — not a hand-rolled `dl` grid.
 - **People in lists** get an `Avatar size="sm"` (or `PersonRow`); color dots only where color is the key (speaker mapping).
-- **AI panel:** Summary and Q&A live together in `SummaryQaPanel`, always in the left column, in both Live and Session review.
+- **Q&A and Summary:** in both Live and Session review, Q&A is a `SessionChatCard` in the left column behind a default (`outline`) "Q&A" `PanelToggle`, closed by default; Summary is a tab in the right panel beside Goals and Transcript (`SummaryCard`). `SummaryQaPanel` is deprecated.
 - **AI answers show their grounding:** every Q&A answer says what it drew on with a badge above it ("Transcript" / "Transcript + curriculum", `ChatMessage.grounding`), and every piece of evidence can be opened — transcript passages jump to the transcript, course-material passages open the cited excerpt in a popover (prose, not a code block). What new answers draw on is picked in the row under the Q&A input: materials line on the left, `GroundingPicker`-style ghost dropdown on the right (curriculum off by default). No "AI can make mistakes" disclaimer; the grounding and openable evidence do that job.
 
 ## Component API Conventions (Radix/shadcn style)

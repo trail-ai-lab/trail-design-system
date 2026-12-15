@@ -52,7 +52,7 @@ const meta: Meta<typeof ClassOverviewGrid> = {
 export default meta
 type Story = StoryObj<typeof ClassOverviewGrid>
 
-/** WIDA shows each English learner's level neutrally ("3.2 · Developing");
+/** WIDA shows each student's level neutrally ("3.2 · Developing");
  * a dash for native English speakers. */
 export const Default: Story = {}
 

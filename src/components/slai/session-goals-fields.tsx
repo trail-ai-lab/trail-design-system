@@ -25,14 +25,15 @@ export const ALL_STANDARDS = "standards"
 
 /** Which goals a session checks students' talk against */
 export interface SessionAssessmentValue {
-  /** The master switch: check students' talk at all */
+  /** Whether any goal is on. Set from the goals' own switches; `false` turns
+   * every goal off, whatever the rest says */
   enabled: boolean
   /** Check talk against the session objective */
   objective: boolean
   /** The standard sets switched on: `StandardFramework.id`s, or "standards"
    * for the single row shown without `standardFrameworks` */
   frameworks: string[]
-  /** Rate English learners' speaking on WIDA */
+  /** Rate every student's speaking on WIDA */
   wida: boolean
 }
 
@@ -41,6 +42,23 @@ export const NO_ASSESSMENT: SessionAssessmentValue = {
   objective: false,
   frameworks: [],
   wida: false,
+}
+
+/** The goals as they count: all off while `enabled` is false */
+function goalsOn(assessment: SessionAssessmentValue): SessionAssessmentValue {
+  return assessment.enabled ? assessment : { ...NO_ASSESSMENT, frameworks: [] }
+}
+
+/** Sets `enabled` from the goals switched on */
+function withEnabled(
+  goals: Omit<SessionAssessmentValue, "enabled">
+): SessionAssessmentValue {
+  return {
+    enabled: goals.objective || goals.frameworks.length > 0 || goals.wida,
+    objective: goals.objective,
+    frameworks: goals.frameworks,
+    wida: goals.wida,
+  }
 }
 
 /** Everything the goal switches edit: the switches, the objective's text
@@ -94,9 +112,10 @@ function goalOfCodes(goals: StandardGoal[]) {
 }
 
 /**
- * The goals to save from `SessionGoalsFields`' value: with the master switch
- * off, nothing; otherwise the objective (if on), the codes under the
- * standard sets switched on, and WIDA (if `widaChecks` and on).
+ * The goals to save from `SessionGoalsFields`' value: the objective (if on),
+ * the codes under the standard sets switched on, and WIDA (if `widaChecks`
+ * and on). With every goal off, `assessment.enabled` is false: hide the Goals
+ * tab then.
  */
 export function sessionGoalsResult(
   value: SessionGoalsValue,
@@ -110,14 +129,7 @@ export function sessionGoalsResult(
     widaChecks?: boolean
   }
 ): SessionGoalsResult {
-  const { assessment } = value
-  if (!assessment.enabled) {
-    return {
-      objective: "",
-      standardCodes: [],
-      assessment: { ...NO_ASSESSMENT, frameworks: [] },
-    }
-  }
+  const assessment = goalsOn(value.assessment)
   const goals = standardGoalsOf(standards, standardFrameworks, "")
   const goalOfCode = goalOfCodes(goals)
   const frameworks = goals
@@ -130,12 +142,11 @@ export function sessionGoalsResult(
           frameworks.includes(goalOfCode.get(code) ?? "")
         )
       : [],
-    assessment: {
-      enabled: true,
+    assessment: withEnabled({
       objective: assessment.objective,
       frameworks,
       wida: widaChecks && assessment.wida,
-    },
+    }),
   }
 }
 
@@ -182,10 +193,10 @@ function GoalSwitch({
 }
 
 /**
- * The session's goals as switches: a master "Check students' talk" switch,
- * then one per goal — the session objective (with its text), each of
- * `standardFrameworks` (its own standard picker over the `standards` with
- * that `framework`), and WIDA speaking levels with `widaChecks`. Shared by
+ * The session's goals, always all listed, each with its own switch: the
+ * session objective (with its text), each of `standardFrameworks` (its own
+ * standard picker over the `standards` with that `framework`), and WIDA
+ * speaking levels with `widaChecks`. All off by default. Shared by
  * `NewSessionForm` (`goalSwitches`) and `SessionGoalsDrawer`, so a session's
  * goals are set the same way before and after class. Standards stay picked
  * while their row is off; `sessionGoalsResult` gives what to save.
@@ -202,7 +213,7 @@ function SessionGoalsFields({
   widaChecks = false,
   defaultStandardGrade,
   onStandardGradeChange,
-  description = "Checks what each student says against the goals you turn on. Results show in the live session and the session review.",
+  description = "Turn on the goals to check what each student says against. Results show in the Goals tab, which is hidden while every goal is off.",
   disabled = false,
   className,
 }: {
@@ -224,7 +235,7 @@ function SessionGoalsFields({
   /** The grade the standard pickers open on */
   defaultStandardGrade?: number
   onStandardGradeChange?: (grade: number) => void
-  /** Under the master switch */
+  /** Above the goals */
   description?: React.ReactNode
   disabled?: boolean
   className?: string
@@ -239,9 +250,10 @@ function SessionGoalsFields({
     },
     onChange: onValueChange,
   })
-  const { assessment, objective, standardCodes } = value
+  const { objective, standardCodes } = value
+  const assessment = goalsOn(value.assessment)
   const setAssessment = (next: SessionAssessmentValue) =>
-    setValue({ ...value, assessment: next })
+    setValue({ ...value, assessment: withEnabled(next) })
 
   const standardGoals = standardGoalsOf(
     standards,
@@ -271,117 +283,104 @@ function SessionGoalsFields({
       data-slot="session-goals-fields"
       className={cn("gap-4", className)}
     >
+      {description && <FieldDescription>{description}</FieldDescription>}
       <GoalSwitch
-        id={`${uid}-goal-enabled`}
-        title="Check students' talk"
-        description={description}
-        checked={assessment.enabled}
-        onCheckedChange={(enabled) => setAssessment({ ...assessment, enabled })}
+        id={`${uid}-goal-objective`}
+        title="Session objective"
+        description="A goal in your own words."
+        checked={assessment.objective}
+        onCheckedChange={(on) =>
+          setAssessment({ ...assessment, objective: on })
+        }
         disabled={disabled}
       >
-        <FieldGroup className="gap-4 border-l pl-4">
-          <GoalSwitch
-            id={`${uid}-goal-objective`}
-            title="Session objective"
-            description="A goal in your own words."
-            checked={assessment.objective}
-            onCheckedChange={(on) =>
-              setAssessment({ ...assessment, objective: on })
+        <Field>
+          <Textarea
+            id={`${uid}-objective`}
+            aria-label="Session objective"
+            aria-describedby={`${uid}-objective-description`}
+            placeholder="e.g., Students explain why two fractions are equal using a drawing or a number line."
+            value={objective}
+            onChange={(event) =>
+              setValue({ ...value, objective: event.target.value })
             }
             disabled={disabled}
-          >
-            <Field>
-              <Textarea
-                id={`${uid}-objective`}
-                aria-label="Session objective"
-                aria-describedby={`${uid}-objective-description`}
-                placeholder="e.g., Students explain why two fractions are equal using a drawing or a number line."
-                value={objective}
-                onChange={(event) =>
-                  setValue({ ...value, objective: event.target.value })
-                }
-                disabled={disabled}
-                className="min-h-20"
-              />
-              <FieldDescription id={`${uid}-objective-description`}>
-                What students should be able to say or do by the end, in your
-                words.
-              </FieldDescription>
-            </Field>
-          </GoalSwitch>
-          {standardGoals.map((goal) => {
-            const pickerId = `${uid}-goal-${goal.id}-standards`
-            const goalCodes = standardCodes.filter(
-              (code) => goalOfCode.get(code) === goal.id
-            )
-            const name = `${goal.label} ${singleStandard ? "standard" : "standards"}`
-            return (
-              <GoalSwitch
-                key={goal.id}
-                id={`${uid}-goal-${goal.id}`}
-                title={name}
-                description={
-                  goal.description ??
-                  (singleStandard
-                    ? "The one standard the session works on."
-                    : "Pick as many as the session works on.")
-                }
-                checked={assessment.frameworks.includes(goal.id)}
-                onCheckedChange={(on) => toggleFramework(goal.id, on)}
-                disabled={disabled}
-              >
-                {singleStandard ? (
-                  <StandardPicker
-                    id={pickerId}
-                    aria-label={name}
-                    standards={goal.standards}
-                    loading={standardsLoading}
-                    value={goalCodes[0] ?? null}
-                    onValueChange={(code) =>
-                      setGoalCodes(goal.id, code ? [code] : [])
-                    }
-                    noneLabel="No standard"
-                    defaultGrade={defaultStandardGrade}
-                    onGradeChange={onStandardGradeChange}
-                    disabled={disabled}
-                  />
-                ) : (
-                  <StandardMultiPicker
-                    id={pickerId}
-                    aria-label={name}
-                    standards={goal.standards}
-                    standardLabel={goal.label}
-                    loading={standardsLoading}
-                    value={goalCodes}
-                    onValueChange={(codes) => setGoalCodes(goal.id, codes)}
-                    defaultGrade={defaultStandardGrade}
-                    onGradeChange={onStandardGradeChange}
-                    disabled={disabled}
-                  />
-                )}
-              </GoalSwitch>
-            )
-          })}
-          {widaChecks && (
-            <GoalSwitch
-              id={`${uid}-goal-wida`}
-              title="WIDA speaking levels"
-              description={
-                <>
-                  English learners also get a WIDA level (1–6) for the English
-                  they speak, rated for their grade. Mark who is an English
-                  learner on the class&apos;s Students page.
-                </>
-              }
-              checked={assessment.wida}
-              onCheckedChange={(on) =>
-                setAssessment({ ...assessment, wida: on })
-              }
-              disabled={disabled}
-            />
-          )}
-        </FieldGroup>
+            className="min-h-20"
+          />
+          <FieldDescription id={`${uid}-objective-description`}>
+            What students should be able to say or do by the end, in your words.
+          </FieldDescription>
+        </Field>
       </GoalSwitch>
+      {standardGoals.map((goal) => {
+        const pickerId = `${uid}-goal-${goal.id}-standards`
+        const goalCodes = standardCodes.filter(
+          (code) => goalOfCode.get(code) === goal.id
+        )
+        const name = `${goal.label} ${singleStandard ? "standard" : "standards"}`
+        return (
+          <GoalSwitch
+            key={goal.id}
+            id={`${uid}-goal-${goal.id}`}
+            title={name}
+            description={
+              goal.description ??
+              (singleStandard
+                ? "The one standard the session works on."
+                : "Pick as many as the session works on.")
+            }
+            checked={assessment.frameworks.includes(goal.id)}
+            onCheckedChange={(on) => toggleFramework(goal.id, on)}
+            disabled={disabled}
+          >
+            {singleStandard ? (
+              <StandardPicker
+                id={pickerId}
+                aria-label={name}
+                standards={goal.standards}
+                loading={standardsLoading}
+                value={goalCodes[0] ?? null}
+                onValueChange={(code) =>
+                  setGoalCodes(goal.id, code ? [code] : [])
+                }
+                noneLabel="No standard"
+                defaultGrade={defaultStandardGrade}
+                onGradeChange={onStandardGradeChange}
+                disabled={disabled}
+              />
+            ) : (
+              <StandardMultiPicker
+                id={pickerId}
+                aria-label={name}
+                standards={goal.standards}
+                standardLabel={goal.label}
+                loading={standardsLoading}
+                value={goalCodes}
+                onValueChange={(codes) => setGoalCodes(goal.id, codes)}
+                defaultGrade={defaultStandardGrade}
+                onGradeChange={onStandardGradeChange}
+                disabled={disabled}
+              />
+            )}
+          </GoalSwitch>
+        )
+      })}
+      {widaChecks && (
+        <GoalSwitch
+          id={`${uid}-goal-wida`}
+          title="WIDA speaking levels"
+          description={
+            <>
+              Every student also gets a WIDA level (1–6) for the English they
+              speak, rated for their grade. Set grades on the class&apos;s
+              Students page.
+            </>
+          }
+          checked={assessment.wida}
+          onCheckedChange={(on) => setAssessment({ ...assessment, wida: on })}
+          disabled={disabled}
+        />
+      )}
     </FieldGroup>
   )
 }

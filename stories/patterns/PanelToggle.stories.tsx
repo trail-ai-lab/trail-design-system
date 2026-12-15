@@ -14,11 +14,11 @@ const meta: Meta<typeof PanelToggle> = {
   component: PanelToggle,
   tags: ["autodocs"],
   parameters: { layout: "centered" },
-  args: { variant: "primary", defaultPressed: true },
+  args: { defaultPressed: true },
   render: (args) => (
     <PanelToggle {...args}>
       <MessagesSquareIcon data-icon="inline-start" />
-      Summary &amp; Q&amp;A
+      Q&amp;A
     </PanelToggle>
   ),
 }
@@ -26,12 +26,12 @@ export default meta
 
 type Story = StoryObj<typeof PanelToggle>
 
-/** The page's most-used panel: brand outline, filled while it shows. */
-export const Primary: Story = {}
+/** The default, `outline`: what SLAI's pages use for every panel. */
+export const Outline: Story = {}
 
-/** Every other panel. */
-export const Outline: Story = {
-  args: { variant: "outline" },
+/** For a panel that should stand out: brand outline, filled while it shows. */
+export const Primary: Story = {
+  args: { variant: "primary" },
   render: (args) => (
     <PanelToggle {...args}>
       <AudioLinesIcon data-icon="inline-start" />
@@ -46,11 +46,11 @@ export const States: Story = {
     <div className="flex flex-wrap items-center gap-2">
       <PanelToggle variant="primary" pressed>
         <MessagesSquareIcon data-icon="inline-start" />
-        Summary &amp; Q&amp;A
+        Q&amp;A
       </PanelToggle>
       <PanelToggle variant="primary" pressed={false}>
         <MessagesSquareIcon data-icon="inline-start" />
-        Summary &amp; Q&amp;A
+        Q&amp;A
       </PanelToggle>
       <PanelToggle pressed>
         <ScrollTextIcon data-icon="inline-start" />
@@ -70,13 +70,12 @@ function LastPanelDemo() {
   return (
     <div className="flex items-center gap-2">
       <PanelToggle
-        variant="primary"
         pressed={qa}
         onPressedChange={setQa}
         disabled={qa && !transcript}
       >
         <MessagesSquareIcon data-icon="inline-start" />
-        Summary &amp; Q&amp;A
+        Q&amp;A
       </PanelToggle>
       <PanelToggle
         pressed={transcript}
@@ -97,7 +96,7 @@ export const LastPanelStays: Story = {
   play: async ({ canvas, userEvent }) => {
     const transcript = canvas.getByRole("button", { name: "Transcript" })
     await expect(transcript).toBeDisabled()
-    await userEvent.click(canvas.getByRole("button", { name: "Summary & Q&A" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Q&A" }))
     await expect(transcript).toBeEnabled()
     await expect(transcript).toHaveAttribute("aria-pressed", "true")
   },

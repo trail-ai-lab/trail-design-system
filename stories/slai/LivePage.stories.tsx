@@ -9,15 +9,18 @@ import { ALL_GROUPS, GroupSwitcher } from "@/components/slai/group-switcher"
 import { InviteStudentsSheet } from "@/components/slai/invite-students-sheet"
 import { LanguageSettingsSheet } from "@/components/slai/language-settings-sheet"
 import { SessionActions } from "@/components/slai/session-actions"
-import { type ChatMessage } from "@/components/slai/session-chat"
+import {
+  SessionChatCard,
+  type ChatMessage,
+} from "@/components/slai/session-chat"
 import {
   CLASS_LANGUAGES,
   CLASS_NAME,
   CLASSES,
   PageSidebar,
 } from "./_page-fixtures"
-import { SummaryQaPanel } from "@/components/slai/summary-qa-panel"
 import {
+  SummaryCard,
   type SummaryRange,
   type SummaryVersion,
 } from "@/components/slai/summary-card"
@@ -37,7 +40,8 @@ import {
   LIVE_LINE_COUNT,
   type SessionLine,
 } from "./_session-fixtures"
-import { useEditableGoals } from "./_editable-goals"
+import type { SessionGoalsValue } from "@/components/slai/session-goals-fields"
+import { NO_GOALS, useEditableGoals } from "./_editable-goals"
 import { GOAL, MULTI_GOALS, OBJECTIVE } from "./_student-fixtures"
 import { cn } from "@/lib/utils"
 import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
@@ -121,7 +125,7 @@ const GROUPS: TranscriptGroup[] = [
 ]
 
 // Live goal results for Group 1, from what was said up to 3:49 PM: the
-// session objective, its standard, WIDA for English learners and academic
+// session objective, its standard, WIDA for every student and academic
 // language. Rosa's cultural connection comes later, in the session review.
 const MATEO_FIFTEEN = { quote: "Fifteen degree, two second.", time: "3:47 PM" }
 const LIAM_TWICE = {
@@ -396,24 +400,29 @@ const CHECK_STEPS = [
 const SLAI_SIDEBAR = <PageSidebar activeNav="live" liveSessionActive />
 
 function ActiveSessionPage({
-  defaultQaVisible = true,
+  defaultQaVisible = false,
   defaultTab = "transcript",
+  initialGoals,
 }: {
   defaultQaVisible?: boolean
-  /** The right panel's open tab: Goals or Transcript */
-  defaultTab?: "goals" | "transcript"
+  /** The goals the session started with; sample goals by default */
+  initialGoals?: SessionGoalsValue
+  /** The right panel's open tab */
+  defaultTab?: "goals" | "transcript" | "summary"
 }) {
-  const [tab, setTab] = React.useState(defaultTab)
+  const [tabState, setTab] = React.useState(defaultTab)
   // A check walks through its steps (CheckProgress) before the results.
   const check = useDemoCheck(CHECK_STEPS)
   // The session's goals, editable from the Goals tab; sample results exist
   // for the starting goals only, so editing them makes the results stale.
-  const goals = useEditableGoals({ onCheck: check.run })
+  const goals = useEditableGoals({ onCheck: check.run, initial: initialGoals })
+  // No goal on: no Goals tab.
+  const tab = tabState === "goals" && goals.checksOff ? "transcript" : tabState
   // Q&A and summaries stream in; answers cite, rate and suggest follow-ups.
   const chatFor = useDemoChat(CHATS, demoAnswer)
   const summaryFor = useDemoSummary(SUMMARIES)
-  // The Q&A & Summary panel can be hidden; the right panel (Goals,
-  // Transcript) always shows.
+  // Q&A is closed until the teacher opens it; the right panel (Goals,
+  // Transcript, Summary) always shows.
   const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
   const [sheet, setSheet] = React.useState<
     "activity" | "materials" | "language" | "invite" | null
@@ -495,13 +504,9 @@ function ActiveSessionPage({
             onValueChange={setScope}
           />
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-            <PanelToggle
-              variant="primary"
-              pressed={qaVisible}
-              onPressedChange={setQaVisible}
-            >
+            <PanelToggle pressed={qaVisible} onPressedChange={setQaVisible}>
               <MessagesSquareIcon data-icon="inline-start" />
-              Summary &amp; Q&amp;A
+              Q&amp;A
             </PanelToggle>
             <SessionActions
               onAddActivity={() => setSheet("activity")}
@@ -523,43 +528,24 @@ function ActiveSessionPage({
         )}
       >
         {qaVisible && (
-          <SummaryQaPanel
+          <SessionChatCard
             className="h-(--shell-panel-h) lg:h-full"
-            summary={{
-              scopeLabel,
-              summary: summary.summary ?? SUMMARIES[scope],
-              loading: summary.loading,
-              streaming: summary.streaming,
-              range,
-              since: range === "since-checkin" ? "3:50 PM" : undefined,
-              versions,
-              onRegenerate: () => {
-                setRange("whole-session")
-                summary.summarize()
-              },
-              onSummarizeSinceCheckIn: () => {
-                setRange("since-checkin")
-                summary.summarize()
-              },
-              lastCheckIn: "3:50 PM",
-            }}
-            chat={{
-              scopeLabel,
-              ...chatFor(scope),
-              thinkingLabel:
-                scope === ALL_GROUPS
-                  ? "Reading every group's transcript"
-                  : `Reading ${scopeLabel}'s transcript`,
-              onSourceClick: showSource,
-              materials: sessionMaterials.counts,
-              onMaterialsClick: () => setSheet("materials"),
-              curriculum,
-              onCurriculumChange: setCurriculum,
-              suggestions: [
-                "Which group needs help?",
-                "Summarize misconceptions",
-              ],
-            }}
+            scopeLabel={scopeLabel}
+            {...chatFor(scope)}
+            thinkingLabel={
+              scope === ALL_GROUPS
+                ? "Reading every group's transcript"
+                : `Reading ${scopeLabel}'s transcript`
+            }
+            onSourceClick={showSource}
+            materials={sessionMaterials.counts}
+            onMaterialsClick={() => setSheet("materials")}
+            curriculum={curriculum}
+            onCurriculumChange={setCurriculum}
+            suggestions={[
+              "Which group needs help?",
+              "Summarize misconceptions",
+            ]}
           />
         )}
         <Tabs
@@ -571,8 +557,9 @@ function ActiveSessionPage({
           )}
         >
           <TabsList className="w-full">
-            <TabsTrigger value="goals">Goals</TabsTrigger>
+            {!goals.checksOff && <TabsTrigger value="goals">Goals</TabsTrigger>}
             <TabsTrigger value="transcript">Transcript</TabsTrigger>
+            <TabsTrigger value="summary">Summary</TabsTrigger>
           </TabsList>
           <TabsContent
             value="goals"
@@ -605,6 +592,27 @@ function ActiveSessionPage({
               }
               onCheckIn={checkIn}
               checkingIn={checkingIn}
+            />
+          </TabsContent>
+          <TabsContent value="summary" className="min-h-0">
+            <SummaryCard
+              className="h-full"
+              scopeLabel={scopeLabel}
+              summary={summary.summary ?? SUMMARIES[scope]}
+              loading={summary.loading}
+              streaming={summary.streaming}
+              range={range}
+              since={range === "since-checkin" ? "3:50 PM" : undefined}
+              versions={versions}
+              onRegenerate={() => {
+                setRange("whole-session")
+                summary.summarize()
+              }}
+              onSummarizeSinceCheckIn={() => {
+                setRange("since-checkin")
+                summary.summarize()
+              }}
+              lastCheckIn="3:50 PM"
             />
           </TabsContent>
         </Tabs>
@@ -727,12 +735,20 @@ export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
 export const Goals: Story = {
   render: () => <ActiveSessionPage defaultTab="goals" />,
 }
+/** A session started with every goal off: there's no Goals tab, only
+ * Transcript and Summary. */
+export const NoGoals: Story = {
+  render: () => <ActiveSessionPage initialGoals={NO_GOALS} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("tab", { name: "Goals" })).toBeNull()
+  },
+}
 /** Asking a question: the shimmer while SLAI reads the transcript, then
  * the answer streams in with numbered citations; once it's done come Copy,
  * Ask again, the rating and follow-up questions. A citation's "Show in
  * transcript" jumps to that line. */
 export const AskAQuestion: Story = {
-  render: () => <ActiveSessionPage />,
+  render: () => <ActiveSessionPage defaultQaVisible />,
   play: async ({ canvas, userEvent }) => {
     const qa = within(canvas.getByRole("log", { name: "Conversation" }))
     await userEvent.click(
@@ -789,23 +805,33 @@ export const TeacherVoiceprint: Story = {
   },
 }
 
-/** "Summary & Q&A" off: Goals and Transcript take the whole page. */
-export const TranscriptOnly: Story = {
-  render: () => <ActiveSessionPage defaultQaVisible={false} />,
+/** Q&A is closed until the toolbar's "Q&A" opens it, on the left. */
+export const OpenQa: Story = {
+  render: () => <ActiveSessionPage />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByRole("log", { name: "Conversation" })).toBeNull()
+    await userEvent.click(canvas.getByRole("button", { name: "Q&A" }))
+    await expect(
+      canvas.getByRole("log", { name: "Conversation" })
+    ).toBeVisible()
+  },
+}
+/** The Summary tab, beside Goals and Transcript. */
+export const Summary: Story = {
+  render: () => <ActiveSessionPage defaultTab="summary" />,
 }
 export const WaitingForGroups: Story = {
   render: () => <WaitingForGroupsPage />,
 }
 /** Filled in for a grade 4 English-Spanish class: its objective, a grade 4
- * standard, WIDA (automatic for English learners) and both languages. */
-/** Starting a session. Student checks are off until the teacher turns on
- * "Check students' talk"; then each goal (the objective, CCSS standards,
- * NGSS standards, WIDA levels) has its own switch, and only the goals
- * switched on are checked in the live session. */
+ * standard, WIDA (automatic for every student) and both languages. */
+/** Starting a session. Every goal (the objective, CCSS standards, NGSS
+ * standards, WIDA levels) is listed with its own switch, off by default, and
+ * only the goals switched on are checked in the live session. */
 export const NewSession: Story = {
   render: () => <NewSessionPage defaultStandardCodes={[GOAL.code]} />,
 }
-/** Checks on, with every goal switched on: the objective, two CCSS
+/** Every goal switched on: the objective, two CCSS
  * standards, an NGSS performance expectation (grade 9 in the picker) and
  * WIDA levels. Each framework's picker takes any number of standards. */
 export const NewSessionGoalsOn: Story = {

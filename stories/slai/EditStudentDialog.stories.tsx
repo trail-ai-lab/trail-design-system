@@ -21,38 +21,33 @@ const meta: Meta<typeof EditStudentDialog> = {
 export default meta
 type Story = StoryObj<typeof EditStudentDialog>
 
-/** English learner status not set: saving keeps it unset (`null`), never
- * "not a native speaker". */
+/** Name, other spellings and grade. Language and English learner status
+ * aren't asked for; saved values are submitted unchanged. */
 export const Default: Story = {
   play: async ({ args }) => {
-    await expect(screen.getByRole("radio", { name: "Not set" })).toBeChecked()
+    await expect(screen.queryByLabelText(/Language/)).toBeNull()
+    await expect(screen.queryByRole("radio")).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Save" }))
-    await expect(args.onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ grade: "4", englishLearner: null })
-    )
+    await expect(args.onSubmit).toHaveBeenCalledWith({
+      name: "Diego",
+      aliases: ["Dieguito"],
+      grade: "4",
+      language: "Spanish",
+      englishLearner: null,
+      isNativeEnglish: false,
+    })
   },
 }
 
-/** An English learner: the one case that gets a WIDA level. */
-export const EnglishLearner: Story = {
+/** A student saved earlier as an English learner stays one after an edit. */
+export const KeepsSavedEnglishStatus: Story = {
   args: { student: { ...DIEGO, isNativeEnglish: false } },
   play: async ({ args }) => {
-    await expect(
-      screen.getByRole("radio", { name: "English learner" })
-    ).toBeChecked()
-    await userEvent.click(
-      screen.getByRole("radio", { name: "Native English speaker" })
-    )
     await userEvent.click(screen.getByRole("button", { name: "Save" }))
     await expect(args.onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ englishLearner: false, isNativeEnglish: true })
+      expect.objectContaining({ englishLearner: true, isNativeEnglish: false })
     )
   },
-}
-
-/** A native English speaker with no other spellings. */
-export const NativeEnglish: Story = {
-  args: { student: CLASS_ROSTER.find((s) => s.id === "liam")! },
 }
 
 /** No grade yet; Kindergarten to Grade 12 to pick from. */

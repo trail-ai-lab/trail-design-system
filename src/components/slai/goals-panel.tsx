@@ -24,10 +24,7 @@ import { SectionLabel } from "@/components/patterns/section-label"
 import { CheckProgress, type CheckStep } from "@/components/slai/check-progress"
 import { ClassOverviewGrid } from "@/components/slai/class-overview-grid"
 import { InsightCallout } from "@/components/slai/insight-callout"
-import {
-  SessionGoalCard,
-  type GoalCounts,
-} from "@/components/slai/session-goal-card"
+import { SessionGoalCard } from "@/components/slai/session-goal-card"
 import {
   StudentInsightCard,
   studentCardId,
@@ -71,18 +68,6 @@ function sortStudents(students: StudentInsight[]) {
   )
 }
 
-/** Students per outcome, from the verdicts given. */
-function countVerdicts(
-  verdicts: Array<StudentInsight["standard"]["verdict"]>
-): GoalCounts {
-  return {
-    total: verdicts.length,
-    met: verdicts.filter((v) => v === "met").length,
-    partial: verdicts.filter((v) => v === "partial").length,
-    notYet: verdicts.filter((v) => v === "not-yet").length,
-  }
-}
-
 /** "Annu", "Annu and Mei", "Annu, Mei and Liam". */
 function joinNames(names: string[]) {
   return names.length <= 1
@@ -94,12 +79,12 @@ function joinNames(names: string[]) {
  * Each student's progress on the session's goals: when the results were
  * checked and "Check again" on top, then the class overview, a card per
  * student with anyone below the bar first, and last the session goals (the
- * teacher's objective, each standard, WIDA and cultural connections, each
- * with its tally when students have those results).
+ * teacher's objective, each standard, WIDA and cultural connections), each
+ * with its description only: how students did is in the overview and cards.
  * `onEditGoals` adds an "Edit goals" button to "Session goals" that opens
  * `SessionGoalsDrawer`, so goals can be changed during or after class and
  * the students checked again. With several standards (`goals`),
- * the overview has a column per standard, the goal card a tally per
+ * the overview has a column per standard, the goal card a row per
  * standard, and each student's card a verdict per standard (from
  * `StudentInsight.standards`); students sort by their overall verdict. Used
  * as the Goals tab in Session review (one recording) and in Live (what each
@@ -145,7 +130,7 @@ function GoalsPanel({
   goals?: GoalsPanelGoal[]
   /** The session objective, in the teacher's words; heads the goal card */
   objective?: string
-  /** The session rates English learners on WIDA: listed as a goal before
+  /** The session rates students on WIDA: listed as a goal before
    * any results */
   widaChecks?: boolean
   /** Adds "Edit goals" to "Session goals"; open `SessionGoalsDrawer` */
@@ -153,7 +138,8 @@ function GoalsPanel({
   /** @deprecated Use `onEditGoals` with `SessionGoalsDrawer`, which edits
    * every goal the way the new session form sets them. */
   standardPicker?: React.ReactNode
-  /** Group-level note shown above the results */
+  /** @deprecated Leave it out: what the group discussed is in the Summary tab
+   * (`SummaryCard`). Shows a group-level note above the results. */
   callout?: string
   /** Results can't be produced yet, e.g. "No standard yet" */
   blocked?: { title: string; description: string }
@@ -187,6 +173,10 @@ function GoalsPanel({
   }, [goalsProp, goalProp])
   const several = goalList.length > 1
   const codes = goalList.map((g) => g.code)
+  // Only an objective or WIDA: no standard column or badge, unless a student
+  // has a verdict on one anyway
+  const noStandard =
+    goalList.length === 0 && students.every((s) => !s.standard.verdict)
   const sorted = React.useMemo(() => sortStudents(students), [students])
   // Students whose cards are open; the first with a verdict starts open
   const [openIds, setOpenIds] = React.useState<Set<string>>()
@@ -225,46 +215,20 @@ function GoalsPanel({
       </Button>
     )
 
-  const counts = countVerdicts(students.map((s) => s.standard.verdict))
   // Each standard's verdict for each student, when there are several
   const verdictOn = (student: StudentInsight, code: string) =>
     student.standards?.find((r) => r.code === code)?.verdict ?? null
-  // The other goals' tallies, when students have those results
-  const withObjective = students.filter((s) => s.objective)
-  const objectiveCounts =
-    withObjective.length > 0
-      ? countVerdicts(withObjective.map((s) => s.objective?.verdict ?? null))
-      : undefined
-  // `widaLevel`, else (3.11 data) the verdict-colored `wida`
-  const widaOf = (s: StudentInsight) =>
-    s.widaLevel !== undefined ? s.widaLevel : s.wida
-  const widaScores = students.flatMap((s) => {
-    const score = widaOf(s)?.score
-    return typeof score === "number" ? [score] : []
-  })
-  const wida = students.some((s) => widaOf(s) !== undefined)
-    ? {
-        scored: widaScores.length,
-        average:
-          widaScores.length > 0
-            ? widaScores.reduce((sum, score) => sum + score, 0) /
-              widaScores.length
-            : undefined,
-      }
-    : undefined
-  const culturalConnections = students.some(
-    (s) => s.culturalConnections !== undefined || s.culturalContext
-  )
-    ? {
-        students: students.filter(
-          (s) => s.culturalConnections?.length || s.culturalContext
-        ).length,
-        total: students.length,
-      }
-    : undefined
-  const goalCount =
-    goalList.length + (objective ? 1 : 0) + (wida || widaChecks ? 1 : 0)
   const hasResults = !blocked && students.length > 0
+  // WIDA and cultural connections are goals too, once students have results
+  const showWida =
+    widaChecks ||
+    students.some((s) => s.widaLevel !== undefined || s.wida !== undefined)
+  const showCultural =
+    hasResults &&
+    students.some(
+      (s) => s.culturalConnections !== undefined || s.culturalContext
+    )
+  const goalCount = goalList.length + (objective ? 1 : 0) + (showWida ? 1 : 0)
   const steps =
     loading && progress && progress.length > 0 ? (
       <CheckProgress label="Check progress" steps={progress} />
@@ -281,9 +245,6 @@ function GoalsPanel({
             {goalsProp ? "Session standards" : "Session standard"}
           </SectionLabel>
           {standardPicker}
-          <p className="text-xs text-muted-foreground">
-            Applies to every group in this session.
-          </p>
         </section>
       )}
 
@@ -338,7 +299,7 @@ function GoalsPanel({
                 : s.wida !== undefined && {
                     wida: s.wida?.verdict ?? null,
                   }),
-              standard: s.standard.verdict,
+              ...(!noStandard && { standard: s.standard.verdict }),
               ...(several && {
                 standards: Object.fromEntries(
                   codes.map((code) => [code, verdictOn(s, code)])
@@ -393,11 +354,13 @@ function GoalsPanel({
               {onCheck ? <SparklesIcon /> : <TargetIcon />}
             </EmptyMedia>
             <EmptyTitle>
-              {onCheck && codes.length > 0
-                ? `Search for evidence of ${joinNames(codes)}`
-                : onCheck && goalCount > 0
-                  ? "Search for evidence of the session goals"
-                  : "No goals yet"}
+              {onCheck && goalCount === 1 && widaChecks
+                ? "Rate each student's spoken English on WIDA"
+                : onCheck && codes.length > 0
+                  ? `Search for evidence of ${joinNames(codes)}`
+                  : onCheck && goalCount > 0
+                    ? "Search for evidence of the session goals"
+                    : "No goals yet"}
             </EmptyTitle>
             <EmptyDescription>
               {!onCheck
@@ -427,6 +390,7 @@ function GoalsPanel({
                   student={student}
                   standardLabel={standardLabel}
                   standardCode={several ? undefined : codes[0]}
+                  hideStandard={noStandard}
                   open={shownOpen.has(student.id)}
                   onOpenChange={(open) => setOpen(student.id, open)}
                   onPlayEvidence={
@@ -456,22 +420,14 @@ function GoalsPanel({
           {goalCount > 0 ? (
             <SessionGoalCard
               objective={objective}
-              objectiveCounts={hasResults ? objectiveCounts : undefined}
-              wida={hasResults && wida ? wida : widaChecks ? {} : undefined}
-              culturalConnections={hasResults ? culturalConnections : undefined}
+              wida={showWida ? {} : undefined}
+              culturalConnections={showCultural ? {} : undefined}
               standardLabel={standardLabel}
               standards={goalList.map((g) => ({
                 code: g.code,
                 description: g.description,
                 heading: g.heading,
-                ...(hasResults &&
-                  several && {
-                    counts: countVerdicts(
-                      students.map((s) => verdictOn(s, g.code))
-                    ),
-                  }),
               }))}
-              counts={hasResults ? counts : undefined}
             />
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -479,9 +435,6 @@ function GoalsPanel({
               against.
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
-            Applies to every group in this session.
-          </p>
         </section>
       )}
     </div>

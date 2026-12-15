@@ -124,7 +124,7 @@ export const WithObjective: Story = { args: { objective: OBJECTIVE } }
 
 /**
  * A session with several standards: the overview has a column per standard,
- * the goal card a tally per standard, and each student's card a verdict per
+ * the goal card a description per standard (no student counts), and each student's card a verdict per
  * standard. Students sort by their weakest.
  */
 export const SeveralStandards: Story = {
@@ -156,7 +156,43 @@ export const SeveralStandards: Story = {
     ]) {
       await expect(goalCard.getByRole("heading", { name: goal })).toBeVisible()
     }
-    await expect(goalCard.getByText("1 of 4 made one.")).toBeVisible()
+    // The goals are descriptions only: no student counts, no footer
+    await expect(goalCard.queryByText(/\d+ of \d+/)).toBeNull()
+    await expect(goalCard.queryByText(/learners? scored/)).toBeNull()
+    await expect(canvas.queryByText(/Applies to every group/)).toBeNull()
+  },
+}
+
+/** WIDA is the session's only goal: no standard column or badge, just each
+ * student's level, or why there isn't one. */
+export const OnlyWida: Story = {
+  args: {
+    goal: undefined,
+    widaChecks: true,
+    onEditGoals: () => {},
+    onCheck: () => {},
+    checkedAt: "Nov 25, 2:14 PM",
+    students: INSIGHTS.map(({ id, name, widaLevel }) => ({
+      id,
+      name,
+      standard: { verdict: null },
+      widaLevel: widaLevel ?? {
+        score: null,
+        notScoredReason: "Grade not set",
+      },
+    })),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("columnheader", { name: "WIDA" })
+    ).toBeVisible()
+    await expect(
+      canvas.queryByRole("columnheader", { name: "CCSS" })
+    ).toBeNull()
+    await expect(canvas.queryByText(/CCSS/)).toBeNull()
+    await expect(
+      canvas.getByRole("heading", { name: "WIDA speaking" })
+    ).toBeVisible()
   },
 }
 
@@ -170,6 +206,8 @@ export const SeveralStandardsNotChecked: Story = {
   },
 }
 
+/** Deprecated: the group-level note above the results. Pages leave it out;
+ * the Summary tab says what the group discussed. */
 export const WithGroupCallout: Story = {
   args: {
     callout:

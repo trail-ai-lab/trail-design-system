@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect } from "storybook/test"
 
 import type { RosterVoiceprint } from "@/components/slai/lib/roster"
 import { StudentRosterTable } from "@/components/slai/student-roster-table"
@@ -35,6 +36,19 @@ export const WithProgressLinks: Story = {
 export const WithoutSessions: Story = {
   args: {
     students: CLASS_ROSTER.map((s) => ({ ...s, sessionCount: undefined })),
+  },
+}
+
+/** Language comes only from an imported list; with none, its column is left
+ * out. */
+export const WithoutLanguages: Story = {
+  args: {
+    students: CLASS_ROSTER.map((s) => ({ ...s, language: undefined })),
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryByRole("columnheader", { name: "Language" })
+    ).toBeNull()
   },
 }
 

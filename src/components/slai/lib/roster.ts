@@ -21,7 +21,8 @@ export interface RosterTableStudent {
   aliases?: string[]
   language?: string
   /** true for a native English speaker, false for an English learner;
-   * left out when not set */
+   * left out when not set. Not shown or asked for; `EditStudentDialog`
+   * submits it unchanged. */
   isNativeEnglish?: boolean
   grade?: string
   /** Sessions this student was in (group member or assigned speaker) */
@@ -36,11 +37,11 @@ export interface RosterTableStudent {
 export interface RosterStudentFields {
   name: string
   aliases: string[]
+  /** @deprecated Not asked for: the student's saved value, unchanged */
   language?: string
   grade?: string
-  /** true for an English learner, false for a native English speaker, null
-   * when not set. Save null as "not set", not as either answer: only English
-   * learners get a WIDA level. */
+  /** @deprecated Not asked for (every student gets a WIDA level): the
+   * student's saved value, unchanged; null when not set */
   englishLearner: boolean | null
   /** @deprecated Use `englishLearner`: this is false both for an English
    * learner and when it isn't set. */
