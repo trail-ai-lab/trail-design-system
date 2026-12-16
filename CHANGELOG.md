@@ -5,8 +5,51 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+## 3.18.0
+
+Install with `github:trail-ai-lab/trail-design-system#v3.18.0`.
+
 ### Minor Changes
 
+- **The transcript has its own panel.** On SLAI's Live, Session and Recording pages the right panel
+  is the transcript, open by default, and the toolbar's "Q&A" toggle is now "Transcript". The left
+  panel holds Goals, Summary and Q&A as tabs, in that order, and opens on the first. Clicking a quote
+  or a Q&A source shows its line without leaving the tab it's on. Stories: **SLAI/Pages/Live ›
+  Close transcript**, **SLAI/Pages/Session**, **SLAI/Pages/Recording**.
+- `TranscriptCard` and `DiarizationPanel` `onClose` adds a "Close transcript" button in the header's
+  corner. Story: **SLAI/TranscriptCard › Closable**.
+- New pattern **`PanelCloseButton`**: closes a panel from its own header, for one a `PanelToggle`
+  opens again. Story: **Patterns/PanelCloseButton**.
+- **Goals is a card like Summary and Q&A.** `GoalsPanel` has a header: when the results were checked
+  under the title, and "Check again" with a scope badge (`scopeLabel`) in the corner, also when the
+  results are out of date. It scrolls inside itself, so give it a height (`h-full`) and drop any
+  scrolling wrapper. Stories: **SLAI/GoalsPanel**, **SLAI/Pages/Live**, **SLAI/Pages/Session**.
+- **Classroom aides.** New `ClassroomAidesCard` lists a class's other adults and their voiceprints,
+  below `StudentRosterTable`. `SpeakerRole` takes `"aide"`, and `SpeakerTags`,
+  `ContributionPanel` and the transcript cards show a "Classroom Aide" badge (`AIDE_LABEL`) beside
+  the aide's name, like "Teacher". `RosterStudent.role` lists an aide in `ContributionPanel`'s
+  dropdown as "Pat Morgan (Classroom Aide)".
+  `VoiceprintRecordDialog` takes `variant="aide"`, and `RenameDialog` takes `submitLabel`. Stories:
+  **SLAI/ClassroomAidesCard**, **SLAI/Pages/ClassStudents**, **With classroom aide** under
+  **SLAI/TranscriptCard** and **SLAI/RecordedTranscriptCard**, and **SLAI/Pages/Live**.
+- **One "Students only" switch** replaces the "Teacher" switch in `TranscriptCard` and
+  `RecordedTranscriptCard`: off by default, it hides the teacher's and classroom aides' lines
+  together (`studentsOnly` / `defaultStudentsOnly` / `onStudentsOnlyChange`).
+  On the Live page the setting is in the Session menu: `SessionActions` takes `studentsOnly` and
+  `onStudentsOnlyChange` ("Students-only transcript"), and a `TranscriptCard` given `studentsOnly`
+  without `onStudentsOnlyChange` has no switch, only a "Students only" note in its header while it's
+  on. Stories: **SLAI/Pages/Live › Students only**, **SLAI/Shell/SessionActions › With students only**.
+- **Students' names are bold** in summaries and Q&A answers: pass `studentNames` to `SummaryCard`,
+  `SummaryText` and `SessionChatCard`. First names alone match too. Stories: **SLAI/Pages/Live**,
+  **SLAI/SummaryText › With student names**.
+- `TranscriptCard` no longer says "Names matched by voice" in its header.
+- Evidence in `GoalsPanel` and `SessionChatCard` (`TranscriptEvidenceRow`) starts its language codes
+  and words under the quote icon, which now leads the time's line.
+- **Live lines no longer change under the reader.** `TranscriptEntry.matching` marks a line voice
+  matching hasn't finished with: `TranscriptCard` shows it, and any line after it, as muted text under
+  "Identifying speakers…" below the transcript. It joins the transcript once the flag is cleared,
+  already split and named. Stories: **SLAI/TranscriptCard › Identifying speakers**, **Identifying
+  speakers all groups**, **SLAI/Pages/Live › Identifying speakers**.
 - **Evidence looks the same in Goals and Q&A.** New **`TranscriptEvidenceRow`**: a numbered
   transcript passage with its translation below, used for a Q&A answer's sources and for the quotes
   in `StudentInsightCard` (goals, WIDA criteria, cultural connections). Quotes read like the live
@@ -22,8 +65,6 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 - **Empty Q&A invites a first question.** `SessionChatCard` with `suggestions` says "Start with one of
   these, or type your own question.", and scrolls when they don't fit. Its text no longer reads "what
   All groups is discussing". Story: **SLAI/SessionChat › Empty**.
-- `SessionChatCard`: the Copy and "Ask again" icons under an answer are smaller and no longer cut off on
-  the left.
 - **A session can't start with a standard set on and no standard picked.** `NewSessionForm` (with
   `goalSwitches`) disables "Start session" and says which set needs one; `SessionGoalsDrawer` does the
   same for Save. New `standardsToPick` lists those sets. Story:
@@ -41,16 +82,26 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
   **SLAI/RecordedTranscript › Language codes**.
 - Transcripts (`TranscriptCard`, `RecordedTranscriptCard`): speakers' names are larger and bolder, so
   they're easier to spot, and translations are italic, like the ones under evidence.
-- `TranscriptCard`: in a narrow card (Live with Q&A open) the title is no longer squeezed or cut off;
-  the switches, "Check in" and group badge move to their own row when they don't fit beside it. Story:
-  **SLAI/TranscriptCard › Narrow header**.
-- `GoalsPanel`: when the results were checked ("Checked at 11:19 AM · 290 new lines since.") is now
-  under "Check again", not beside it.
 
 ### Deprecated
 
+- `TranscriptCard` and `RecordedTranscriptCard` `showTeacher`, `defaultShowTeacher` and
+  `onShowTeacherChange`: use `studentsOnly`, `defaultStudentsOnly` and `onStudentsOnlyChange`, their
+  opposites, which cover classroom aides too. The old ones still work.
 - `SessionChatCard` `onFeedback`, `ChatMessage.feedback` and `ChatFeedback`: SLAI no longer shows
   thumbs up and down under answers. They still work when passed; leave them out.
+
+### Patch Changes
+
+- `DiarizationPanel`: its header wraps like `TranscriptCard`'s, so the switches no longer squeeze the
+  title in a narrow card.
+- Showing a line from Goals or Q&A no longer pushes `TranscriptCard`'s header out of sight.
+  Screen-reader text in any `ScrollArea` now stays inside the scrolled area.
+- `SessionChatCard`: the Copy and "Ask again" icons under an answer are smaller and no longer cut off on
+  the left.
+- `TranscriptCard`: in a narrow card (beside another panel) the title is no longer squeezed or cut off;
+  the switches, "Check in" and group badge move to their own row when they don't fit beside it. Story:
+  **SLAI/TranscriptCard › Narrow header**.
 
 ## 3.17.0
 

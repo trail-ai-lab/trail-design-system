@@ -4,6 +4,7 @@ import * as React from "react"
 import { AudioLinesIcon, TriangleAlertIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { PanelCloseButton } from "@/components/patterns/panel-close-button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -38,13 +39,14 @@ export type DiarizationState = "idle" | "loading" | "error" | "empty" | "ready"
  *
  * When the speaker view replaces a recording's transcript (one transcript,
  * shown with or without speakers), give it the transcript's `title` and the
- * same header `action`s as its TranscriptCard, so switching views keeps the
- * header in place.
+ * same header `action`s and `onClose` as its TranscriptCard, so switching
+ * views keeps the header in place.
  */
 function DiarizationPanel({
   state,
   title = "Speakers",
   action,
+  onClose,
   form,
   scopeLabel,
   elapsedSeconds = 0,
@@ -58,6 +60,9 @@ function DiarizationPanel({
   title?: string
   /** Header actions before the scope badge, e.g. `HeaderSwitch`es */
   action?: React.ReactNode
+  /** Adds a "Close transcript" button in the header's corner, as on
+   * `TranscriptCard` */
+  onClose?: () => void
   form?: React.ReactNode
   /** Label of the active scope, e.g. "Group 1", shown as a badge */
   scopeLabel?: string
@@ -76,13 +81,19 @@ function DiarizationPanel({
       data-state={state}
       className={cn("flex min-h-0 flex-1 flex-col", className)}
     >
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {(scopeLabel || action) && (
-          <CardAction className="flex items-center gap-2">
-            {action}
-            {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
-          </CardAction>
+      {/* Laid out like TranscriptCard's, so switching views keeps it in place */}
+      <CardHeader className="flex items-start gap-x-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <CardTitle className="flex-auto">{title}</CardTitle>
+          {(scopeLabel || action) && (
+            <CardAction className="flex flex-wrap items-center gap-2">
+              {action}
+              {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
+            </CardAction>
+          )}
+        </div>
+        {onClose && (
+          <PanelCloseButton aria-label="Close transcript" onClick={onClose} />
         )}
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col p-0">

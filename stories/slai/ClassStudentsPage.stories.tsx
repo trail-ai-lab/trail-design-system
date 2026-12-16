@@ -5,6 +5,10 @@ import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
 import { AddStudentsDialog } from "@/components/slai/add-students-dialog"
 import { AppShell } from "@/components/slai/app-shell"
+import {
+  ClassroomAidesCard,
+  type ClassroomAide,
+} from "@/components/slai/classroom-aides-card"
 import { DeleteConfirmDialog } from "@/components/slai/delete-confirm-dialog"
 import { EditStudentDialog } from "@/components/slai/edit-student-dialog"
 import type { RosterTableStudent } from "@/components/slai/lib/roster"
@@ -12,6 +16,7 @@ import {
   NamesToLinkCard,
   type UnlinkedName,
 } from "@/components/slai/names-to-link-card"
+import { RenameDialog } from "@/components/slai/rename-dialog"
 import { StudentRosterTable } from "@/components/slai/student-roster-table"
 import {
   VoiceprintRecordDialog,
@@ -50,11 +55,13 @@ async function silentClip(seconds: number) {
 
 /** Records a voiceprint against a simulated clock (five times real speed). */
 function SimulatedVoiceprintRecorder({
-  studentName,
+  name,
+  variant,
   onClose,
   onSave,
 }: {
-  studentName: string
+  name: string
+  variant?: "student" | "aide"
   onClose: () => void
   onSave: (seconds: number) => void
 }) {
@@ -69,7 +76,8 @@ function SimulatedVoiceprintRecorder({
     <VoiceprintRecordDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      studentName={studentName}
+      variant={variant}
+      name={name}
       status={status === "recording" && seconds >= 60 ? "recorded" : status}
       seconds={seconds}
       onStart={() => {
@@ -124,6 +132,20 @@ function ClassStudentsPage({
     setStudents((list) =>
       list.map((s) => (s.id === id ? { ...s, voiceprint } : s))
     )
+  const [aides, setAides] = React.useState<ClassroomAide[]>([
+    {
+      id: "aide-1",
+      name: "Pat Morgan",
+      voiceprint: { status: "ready", durationSeconds: 42 },
+    },
+  ])
+  const [aideDialog, setAideDialog] = React.useState<{
+    kind: "add" | "rename" | "record" | "erase" | "delete"
+    aide?: ClassroomAide
+  }>()
+  const updateAide = (id: string, change: Partial<ClassroomAide>) =>
+    setAides((list) => list.map((a) => (a.id === id ? { ...a, ...change } : a)))
+  const closeAide = () => setAideDialog(undefined)
   const dropName = (name: string) =>
     setNames((list) => list.filter((n) => n.name !== name))
 
@@ -176,11 +198,83 @@ function ClassStudentsPage({
               silentClip(student.voiceprint?.durationSeconds ?? 30)
             }
           />
+          {!loading && (
+            <ClassroomAidesCard
+              klass="Grade 4 Science"
+              aides={aides}
+              onAdd={() => setAideDialog({ kind: "add" })}
+              onRename={(aide) => setAideDialog({ kind: "rename", aide })}
+              onDelete={(aide) => setAideDialog({ kind: "delete", aide })}
+              onAddVoiceprint={(aide) =>
+                setAideDialog({ kind: "record", aide })
+              }
+              onDeleteVoiceprint={(aide) =>
+                setAideDialog({ kind: "erase", aide })
+              }
+              getVoiceprintAudioUrl={(aide) =>
+                silentClip(aide.voiceprint?.durationSeconds ?? 30)
+              }
+            />
+          )}
         </div>
       </div>
+      <RenameDialog
+        open={aideDialog?.kind === "add" || aideDialog?.kind === "rename"}
+        onOpenChange={(open) => !open && closeAide()}
+        title={
+          aideDialog?.kind === "rename" ? "Rename aide" : "Add classroom aide"
+        }
+        description="Shown on their lines in transcripts, with a Classroom Aide badge."
+        currentName={aideDialog?.aide?.name ?? ""}
+        takenNames={aides
+          .filter((a) => a.id !== aideDialog?.aide?.id)
+          .map((a) => a.name)}
+        submitLabel={aideDialog?.kind === "rename" ? "Save" : "Add"}
+        onSubmit={(name) => {
+          if (aideDialog?.aide) {
+            updateAide(aideDialog.aide.id, { name })
+            closeAide()
+            return
+          }
+          const aide = { id: `aide-${name}`, name }
+          setAides((list) => [...list, aide])
+          setAideDialog({ kind: "record", aide })
+        }}
+      />
+      {aideDialog?.kind === "record" && aideDialog.aide && (
+        <SimulatedVoiceprintRecorder
+          key={aideDialog.aide.id}
+          variant="aide"
+          name={aideDialog.aide.name}
+          onClose={closeAide}
+          onSave={(durationSeconds) => {
+            updateAide(aideDialog.aide!.id, {
+              voiceprint: { status: "ready", durationSeconds },
+            })
+            closeAide()
+          }}
+        />
+      )}
+      <DeleteConfirmDialog
+        open={aideDialog?.kind === "erase" || aideDialog?.kind === "delete"}
+        onOpenChange={(open) => !open && closeAide()}
+        itemKind={
+          aideDialog?.kind === "erase" ? "voiceprint" : "classroom aide"
+        }
+        itemName={aideDialog?.aide?.name ?? ""}
+        onConfirm={() => {
+          const aide = aideDialog?.aide
+          if (aide && aideDialog.kind === "erase") {
+            updateAide(aide.id, { voiceprint: undefined })
+          } else {
+            setAides((list) => list.filter((a) => a.id !== aide?.id))
+          }
+          closeAide()
+        }}
+      />
       {recording && (
         <SimulatedVoiceprintRecorder
-          studentName={recording.name}
+          name={recording.name}
           onClose={() => setRecording(null)}
           onSave={(durationSeconds) => {
             setVoiceprint(recording.id, { status: "ready", durationSeconds })

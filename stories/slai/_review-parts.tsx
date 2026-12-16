@@ -142,6 +142,8 @@ export function ReviewTranscript({
   defaultShowSpeakers = false,
   defaultState = "ready",
   highlightedEntryId,
+  onClose,
+  className,
 }: {
   entries: RecordedEntry[]
   speakers: ContributionSpeaker[]
@@ -152,6 +154,9 @@ export function ReviewTranscript({
   /** Where the speaker analysis stands */
   defaultState?: DiarizationState
   highlightedEntryId?: string
+  /** Closes the transcript panel */
+  onClose?: () => void
+  className?: string
 }) {
   // Each line starts with its language's code, like the live transcript
   const entries = entriesProp.map((entry) => ({
@@ -188,7 +193,8 @@ export function ReviewTranscript({
   if (!showSpeakers)
     return (
       <TranscriptCard
-        className="h-full"
+        className={className}
+        onClose={onClose}
         title="Transcript"
         groups={[
           {
@@ -214,7 +220,8 @@ export function ReviewTranscript({
 
   return (
     <DiarizationPanel
-      className="h-full"
+      className={className}
+      onClose={onClose}
       title="Transcript"
       action={
         <>

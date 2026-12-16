@@ -9,8 +9,17 @@ import {
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import {
   Empty,
   EmptyContent,
@@ -76,8 +85,10 @@ function joinNames(names: string[]) {
 }
 
 /**
- * Each student's progress on the session's goals: "Check again" with when the
- * results were checked under it, then the class overview, a card per
+ * Each student's progress on the session's goals, in a card like
+ * `SummaryCard` and `SessionChatCard`: when the results were checked is under
+ * the title, "Check again" and the scope badge are in the header's corner, and
+ * the rest scrolls (give it a height). First the class overview, then a card per
  * student with anyone below the bar first, and last the session goals (the
  * teacher's objective, each standard, WIDA and cultural connections), each
  * with its description only: how students did is in the overview and cards.
@@ -93,7 +104,7 @@ function joinNames(names: string[]) {
  * Without results it shows why (`blocked`) or a "Check students" button
  * (`onCheck`). While a check runs (`loading`), `progress` lists its steps
  * ("Reading the transcript", "Checking 4.OA.2 for 4 students"…) so a long
- * check shows where it is. `provisional` marks Live results: the line under "Check again" says when
+ * check shows where it is. `provisional` marks Live results: the line under the title says when
  * they were checked and how many lines came in since (`newLines`).
  */
 function GoalsPanel({
@@ -115,6 +126,7 @@ function GoalsPanel({
   newLines,
   provisional = false,
   missingSamples = [],
+  scopeLabel,
   onEvidenceClick,
   onPlayEvidence,
   className,
@@ -151,7 +163,8 @@ function GoalsPanel({
   /** The running check's steps, shown while `loading`; take them from the
    * pipeline's own stages */
   progress?: CheckStep[]
-  /** Why the results are out of date; shows them with a "Check again" */
+  /** Why the results are out of date, above them; "Check again" is in the
+   * header */
   stale?: string
   /** When the results were produced, formatted, e.g. "10:42 AM" */
   checkedAt?: string
@@ -162,6 +175,8 @@ function GoalsPanel({
   /** Names of students without a voice sample: their lines aren't named,
    * so they get no verdict */
   missingSamples?: string[]
+  /** Whose results these are, as a badge, e.g. "Group 1" */
+  scopeLabel?: string
   /** Makes each quote in the students' cards a button, e.g. to show it in
    * the transcript, like Q&A's sources */
   onEvidenceClick?: (evidence: StudentEvidence, student: StudentInsight) => void
@@ -238,216 +253,217 @@ function GoalsPanel({
       <CheckProgress label="Check progress" steps={progress} />
     ) : null
 
+  // Under the title: when, and how much to trust it
+  const newLinesText =
+    newLines && `${newLines} new ${newLines === 1 ? "line" : "lines"} since`
+  const checked = !hasResults
+    ? undefined
+    : provisional
+      ? [checkedAt && `Checked at ${checkedAt}`, newLinesText]
+          .filter(Boolean)
+          .join(" · ")
+      : `AI-generated${checkedAt ? ` ${checkedAt}` : ""}. Check it against the recording before acting on it.`
+
   return (
-    <div
+    <Card
       data-slot="goals-panel"
-      className={cn("flex flex-col gap-5", className)}
+      className={cn("flex min-h-0 flex-col", className)}
     >
-      {standardPicker && (
-        <section className="flex flex-col gap-3">
-          <SectionLabel>
-            {goalsProp ? "Session standards" : "Session standard"}
-          </SectionLabel>
-          {standardPicker}
-        </section>
-      )}
-
-      {hasResults && (
-        <div className="flex flex-col items-end gap-1.5">
-          {onCheck && !stale && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onCheck}
-              disabled={loading}
-            >
-              {loading ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <RefreshCwIcon data-icon="inline-start" />
-              )}
-              {loading ? "Checking…" : "Check again"}
-            </Button>
-          )}
-          <span
-            data-slot="goals-checked-at"
-            className="text-right text-xs text-muted-foreground"
-          >
-            {provisional
-              ? [
-                  checkedAt && `Checked at ${checkedAt}`,
-                  newLines
-                    ? `${newLines} new ${newLines === 1 ? "line" : "lines"} since`
-                    : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") + (checkedAt || newLines ? "." : "")
-              : `AI-generated${checkedAt ? ` ${checkedAt}` : ""}. Check it against the recording before acting on it.`}
-          </span>
-        </div>
-      )}
-      {hasResults && steps}
-
-      {hasResults && (
-        <section className="flex flex-col gap-3">
-          <SectionLabel>Class overview</SectionLabel>
-          <ClassOverviewGrid
-            standardLabel={standardLabel}
-            standardCodes={several ? codes : undefined}
-            onSelectStudent={showStudent}
-            students={sorted.map((s) => ({
-              id: s.id,
-              name: s.name,
-              language: s.primaryLanguage,
-              ...(s.objective && { objective: s.objective.verdict }),
-              ...(s.widaLevel !== undefined
-                ? { widaLevel: s.widaLevel?.score ?? null }
-                : s.wida !== undefined && {
-                    wida: s.wida?.verdict ?? null,
-                  }),
-              ...(!noStandard && { standard: s.standard.verdict }),
-              ...(several && {
-                standards: Object.fromEntries(
-                  codes.map((code) => [code, verdictOn(s, code)])
-                ),
-              }),
-            }))}
-          />
-        </section>
-      )}
-
-      {missingSamples.length > 0 && (
-        <InsightCallout variant="warning">
-          No voice sample for {joinNames(missingSamples)}, so{" "}
-          {missingSamples.length === 1 ? "their" : "these students'"} lines
-          aren&apos;t named and{" "}
-          {missingSamples.length === 1 ? "they get" : "get"} no verdict.
-        </InsightCallout>
-      )}
-
-      {hasResults && stale && (
-        <Alert>
-          <RefreshCwIcon />
-          <AlertDescription>{stale}</AlertDescription>
-          {onCheck && (
-            <AlertAction>
-              <Button size="sm" onClick={onCheck} disabled={loading}>
-                {loading && <Spinner data-icon="inline-start" />}
-                Check again
-              </Button>
-            </AlertAction>
-          )}
-        </Alert>
-      )}
-      {hasResults && callout && (
-        <InsightCallout variant="info">{callout}</InsightCallout>
-      )}
-
-      {blocked ? (
-        <Empty className="border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <TargetIcon />
-            </EmptyMedia>
-            <EmptyTitle>{blocked.title}</EmptyTitle>
-            <EmptyDescription>{blocked.description}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : students.length === 0 ? (
-        <Empty className="border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              {onCheck ? <SparklesIcon /> : <TargetIcon />}
-            </EmptyMedia>
-            <EmptyTitle>
-              {onCheck && goalCount === 1 && widaChecks
-                ? "Rate each student's spoken English on WIDA"
-                : onCheck && codes.length > 0
-                  ? `Search for evidence of ${joinNames(codes)}`
-                  : onCheck && goalCount > 0
-                    ? "Search for evidence of the session goals"
-                    : "No goals yet"}
-            </EmptyTitle>
-            <EmptyDescription>
-              {!onCheck
-                ? "Goal results appear here once the talk has been checked."
-                : provisional
-                  ? "AI reads what each student has said so far and says whether it shows each goal, with their words as evidence."
-                  : "AI reads this recording and says, for each student, whether what they said shows each goal, with their words as evidence."}
-            </EmptyDescription>
-          </EmptyHeader>
-          {onCheck && (
-            <EmptyContent>
-              {checkButton("Check students")}
-              {steps && <div className="mt-2 self-stretch">{steps}</div>}
-            </EmptyContent>
-          )}
-        </Empty>
-      ) : null}
-
-      {hasResults && (
-        <>
-          <section className="flex flex-col gap-3">
-            <SectionLabel>Students</SectionLabel>
-            <div className="flex flex-col gap-2">
-              {sorted.map((student) => (
-                <StudentInsightCard
-                  key={student.id}
-                  student={student}
-                  standardLabel={standardLabel}
-                  standardCode={several ? undefined : codes[0]}
-                  hideStandard={noStandard}
-                  open={shownOpen.has(student.id)}
-                  onOpenChange={(open) => setOpen(student.id, open)}
-                  onEvidenceClick={
-                    onEvidenceClick &&
-                    ((evidence) => onEvidenceClick(evidence, student))
-                  }
-                  onPlayEvidence={
-                    onPlayEvidence &&
-                    ((evidence) => onPlayEvidence(evidence, student))
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        </>
-      )}
-
-      {(goalCount > 0 || onEditGoals) && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <SectionLabel>
-              {goalCount > 1 ? "Session goals" : "Session goal"}
-            </SectionLabel>
-            {onEditGoals && (
-              <Button size="sm" variant="outline" onClick={onEditGoals}>
-                <PencilIcon data-icon="inline-start" />
-                Edit goals
+      <CardHeader>
+        <CardTitle>Goals</CardTitle>
+        {/* Under the buttons, across the card: beside them it's squeezed when narrow */}
+        {checked && (
+          <CardDescription className="col-span-full row-start-2">
+            {checked}
+          </CardDescription>
+        )}
+        {((hasResults && onCheck) || scopeLabel) && (
+          <CardAction className="row-span-1 flex flex-wrap items-center justify-end gap-2">
+            {hasResults && onCheck && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onCheck}
+                disabled={loading}
+              >
+                {loading ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <RefreshCwIcon data-icon="inline-start" />
+                )}
+                {loading ? "Checking…" : "Check again"}
               </Button>
             )}
-          </div>
-          {goalCount > 0 ? (
-            <SessionGoalCard
-              objective={objective}
-              wida={showWida ? {} : undefined}
-              culturalConnections={showCultural ? {} : undefined}
+            {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
+          </CardAction>
+        )}
+      </CardHeader>
+      {/* `relative` keeps its sr-only text from stretching the page */}
+      <CardContent className="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-1">
+        {standardPicker && (
+          <section className="flex flex-col gap-3">
+            <SectionLabel>
+              {goalsProp ? "Session standards" : "Session standard"}
+            </SectionLabel>
+            {standardPicker}
+          </section>
+        )}
+
+        {hasResults && stale && (
+          <Alert>
+            <RefreshCwIcon />
+            <AlertDescription>{stale}</AlertDescription>
+          </Alert>
+        )}
+        {hasResults && steps}
+
+        {hasResults && (
+          <section className="flex flex-col gap-3">
+            <SectionLabel>Class overview</SectionLabel>
+            <ClassOverviewGrid
               standardLabel={standardLabel}
-              standards={goalList.map((g) => ({
-                code: g.code,
-                description: g.description,
-                heading: g.heading,
+              standardCodes={several ? codes : undefined}
+              onSelectStudent={showStudent}
+              students={sorted.map((s) => ({
+                id: s.id,
+                name: s.name,
+                language: s.primaryLanguage,
+                ...(s.objective && { objective: s.objective.verdict }),
+                ...(s.widaLevel !== undefined
+                  ? { widaLevel: s.widaLevel?.score ?? null }
+                  : s.wida !== undefined && {
+                      wida: s.wida?.verdict ?? null,
+                    }),
+                ...(!noStandard && { standard: s.standard.verdict }),
+                ...(several && {
+                  standards: Object.fromEntries(
+                    codes.map((code) => [code, verdictOn(s, code)])
+                  ),
+                }),
               }))}
             />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No goals set. Edit them to choose what students are checked
-              against.
-            </p>
-          )}
-        </section>
-      )}
-    </div>
+          </section>
+        )}
+
+        {missingSamples.length > 0 && (
+          <InsightCallout variant="warning">
+            No voice sample for {joinNames(missingSamples)}, so{" "}
+            {missingSamples.length === 1 ? "their" : "these students'"} lines
+            aren&apos;t named and{" "}
+            {missingSamples.length === 1 ? "they get" : "get"} no verdict.
+          </InsightCallout>
+        )}
+
+        {hasResults && callout && (
+          <InsightCallout variant="info">{callout}</InsightCallout>
+        )}
+
+        {blocked ? (
+          <Empty className="flex-1 p-6">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <TargetIcon />
+              </EmptyMedia>
+              <EmptyTitle>{blocked.title}</EmptyTitle>
+              <EmptyDescription>{blocked.description}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : students.length === 0 ? (
+          <Empty className="flex-1 p-6">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                {onCheck ? <SparklesIcon /> : <TargetIcon />}
+              </EmptyMedia>
+              <EmptyTitle>
+                {onCheck && goalCount === 1 && widaChecks
+                  ? "Rate each student's spoken English on WIDA"
+                  : onCheck && codes.length > 0
+                    ? `Search for evidence of ${joinNames(codes)}`
+                    : onCheck && goalCount > 0
+                      ? "Search for evidence of the session goals"
+                      : "No goals yet"}
+              </EmptyTitle>
+              <EmptyDescription>
+                {!onCheck
+                  ? "Goal results appear here once the talk has been checked."
+                  : provisional
+                    ? "AI reads what each student has said so far and says whether it shows each goal, with their words as evidence."
+                    : "AI reads this recording and says, for each student, whether what they said shows each goal, with their words as evidence."}
+              </EmptyDescription>
+            </EmptyHeader>
+            {onCheck && (
+              <EmptyContent>
+                {checkButton("Check students")}
+                {steps && <div className="mt-2 self-stretch">{steps}</div>}
+              </EmptyContent>
+            )}
+          </Empty>
+        ) : null}
+
+        {hasResults && (
+          <>
+            <section className="flex flex-col gap-3">
+              <SectionLabel>Students</SectionLabel>
+              <div className="flex flex-col gap-2">
+                {sorted.map((student) => (
+                  <StudentInsightCard
+                    key={student.id}
+                    student={student}
+                    standardLabel={standardLabel}
+                    standardCode={several ? undefined : codes[0]}
+                    hideStandard={noStandard}
+                    open={shownOpen.has(student.id)}
+                    onOpenChange={(open) => setOpen(student.id, open)}
+                    onEvidenceClick={
+                      onEvidenceClick &&
+                      ((evidence) => onEvidenceClick(evidence, student))
+                    }
+                    onPlayEvidence={
+                      onPlayEvidence &&
+                      ((evidence) => onPlayEvidence(evidence, student))
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {(goalCount > 0 || onEditGoals) && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <SectionLabel>
+                {goalCount > 1 ? "Session goals" : "Session goal"}
+              </SectionLabel>
+              {onEditGoals && (
+                <Button size="sm" variant="outline" onClick={onEditGoals}>
+                  <PencilIcon data-icon="inline-start" />
+                  Edit goals
+                </Button>
+              )}
+            </div>
+            {goalCount > 0 ? (
+              <SessionGoalCard
+                objective={objective}
+                wida={showWida ? {} : undefined}
+                culturalConnections={showCultural ? {} : undefined}
+                standardLabel={standardLabel}
+                standards={goalList.map((g) => ({
+                  code: g.code,
+                  description: g.description,
+                  heading: g.heading,
+                }))}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No goals set. Edit them to choose what students are checked
+                against.
+              </p>
+            )}
+          </section>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

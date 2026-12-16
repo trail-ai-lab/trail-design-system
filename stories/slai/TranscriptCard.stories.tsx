@@ -1,7 +1,7 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { RefreshCwIcon } from "lucide-react"
-import { expect, userEvent, waitFor, within } from "storybook/test"
+import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
 import { Button } from "@/components/ui/button"
 import { InsightCallout } from "@/components/slai/insight-callout"
@@ -187,9 +187,8 @@ const WITH_SPEAKERS: TranscriptGroup[] = GROUPS.map((group, g) => ({
 }))
 
 /** Live lines named by voice matching: the name leads the row (the
- * teacher is tagged), an unmatched line shows none, and the header says
- * names come from voice matching. A "Teacher" switch hides the teacher's
- * lines. */
+ * teacher is tagged), an unmatched line shows none. A "Students only" switch hides
+ * the teacher's lines. */
 export const WithSpeakers: Story = {
   args: {
     groups: WITH_SPEAKERS,
@@ -199,12 +198,58 @@ export const WithSpeakers: Story = {
     className: "h-full",
   },
   play: async ({ canvas, userEvent }) => {
-    await expect(canvas.getByText("Names matched by voice")).toBeVisible()
     await expect(canvas.getByText("Ms. Lee")).toBeVisible()
-    // The "Teacher" switch hides the teacher's lines (shown by default)
-    const teacher = canvas.getByRole("switch", { name: "Teacher" })
-    await expect(teacher).toBeChecked()
-    await userEvent.click(teacher)
+    // "Students only" is off at first
+    const studentsOnly = canvas.getByRole("switch", { name: "Students only" })
+    await expect(studentsOnly).not.toBeChecked()
+    await userEvent.click(studentsOnly)
+    await expect(canvas.queryByText("Ms. Lee")).toBeNull()
+  },
+}
+
+/** A classroom aide's lines have their name and a "Classroom Aide" badge, like
+ * the teacher's; "Students only" hides them along with the teacher's. */
+export const WithClassroomAide: Story = {
+  args: {
+    ...WithSpeakers.args,
+    groups: [
+      {
+        ...GROUPS[0],
+        entries: [
+          {
+            id: "a1",
+            at: 1,
+            speaker: { name: "Pat Morgan", role: "aide" },
+            original: "What happens if the ramp is steeper?",
+          },
+          {
+            id: "a2",
+            at: 2,
+            speaker: { name: "Mia" },
+            original: "The ball goes faster.",
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas, userEvent }) => {
+    const line = "What happens if the ramp is steeper?"
+    await expect(canvas.getByText(line)).toBeVisible()
+    await expect(canvas.getByText("Pat Morgan")).toBeVisible()
+    await expect(canvas.getByText("Classroom Aide")).toBeVisible()
+    await userEvent.click(canvas.getByRole("switch", { name: "Students only" }))
+    await expect(canvas.queryByText(line)).toBeNull()
+    await expect(canvas.getByText("The ball goes faster.")).toBeVisible()
+  },
+}
+
+/** The deprecated `showTeacher` props still work: off is "Students only". */
+export const LegacyShowTeacher: Story = {
+  args: { ...WithSpeakers.args, defaultShowTeacher: false },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("switch", { name: "Students only" })
+    ).toBeChecked()
     await expect(canvas.queryByText("Ms. Lee")).toBeNull()
   },
 }
@@ -428,6 +473,116 @@ export const InProgressLine: Story = {
   },
 }
 
+/** Lines voice matching hasn't finished with stay below the transcript as
+ * muted text. They join it once, already split and named, so what the teacher
+ * is reading doesn't change. */
+export const IdentifyingSpeakers: Story = {
+  render: function Render(args) {
+    const [done, setDone] = React.useState(false)
+    const before = { id: "a", at: 1, timestamp: "3:44 PM", language: "English" }
+    const entries: TranscriptGroup["entries"] = [
+      {
+        ...before,
+        speaker: { name: "Mia" },
+        original: "Let's try the steep ramp first.",
+      },
+      ...(done
+        ? [
+            {
+              ...before,
+              id: "b",
+              at: 2,
+              speaker: { name: "Jordan" },
+              original: "I'll hold the ball.",
+            },
+            {
+              ...before,
+              id: "b2",
+              at: 3,
+              speaker: { name: "Aarav" },
+              original: "Okay, I have the timer.",
+            },
+          ]
+        : [
+            {
+              ...before,
+              id: "b",
+              at: 2,
+              matching: true,
+              original: "I'll hold the ball. Okay, I have the timer.",
+            },
+          ]),
+    ]
+    return (
+      <div className="flex h-full flex-col gap-2">
+        <Button
+          variant="outline"
+          className="self-start"
+          onClick={() => setDone(true)}
+        >
+          Finish matching
+        </Button>
+        <TranscriptCard
+          {...args}
+          className="min-h-0 flex-1"
+          groups={[{ ...GROUPS[0], entries }]}
+        />
+      </div>
+    )
+  },
+  args: { scope: "group-1", interimText: "ready, set" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const lines = () =>
+      canvasElement.querySelectorAll('[data-slot="transcript-utterance-row"]')
+    await expect(canvas.getByText("Identifying speakers…")).toBeVisible()
+    await expect(
+      canvas.getByText("I'll hold the ball. Okay, I have the timer.")
+    ).toBeVisible()
+    await expect(lines()).toHaveLength(1)
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Finish matching" })
+    )
+    await expect(canvas.queryByText("Identifying speakers…")).toBeNull()
+    await expect(lines()).toHaveLength(3)
+  },
+}
+
+/** Matching in the combined view: each waiting line says its group, and a
+ * highlighted one shows as a finished line so it can be pointed at. */
+export const IdentifyingSpeakersAllGroups: Story = {
+  args: {
+    scope: ALL_GROUPS,
+    groups: [
+      {
+        ...GROUPS[0],
+        entries: [
+          { id: "m1", at: 1, matching: true, original: "It rolled further." },
+          { id: "m2", at: 3, matching: true, original: "Measure it again." },
+        ],
+      },
+      {
+        ...GROUPS[1],
+        entries: [{ id: "m3", at: 2, original: "Ours stopped early." }],
+      },
+    ],
+    highlightedEntryIds: ["m1"],
+    className: "h-full",
+  },
+  play: async ({ canvasElement }) => {
+    const rows = canvasElement.querySelectorAll(
+      '[data-slot="transcript-utterance-row"]'
+    )
+    await expect([...rows].map((row) => row.textContent)).toEqual([
+      expect.stringContaining("It rolled further."),
+      expect.stringContaining("Ours stopped early."),
+    ])
+    await expect(
+      within(canvasElement).getByText("Group 1: Measure it again.")
+    ).toBeVisible()
+  },
+}
+
 /** The consumer keeps only the latest lines (here 12): each new line drops
  * the oldest, so the count never changes. The card still follows the newest
  * line. */
@@ -588,8 +743,9 @@ export const WithNotice: Story = {
   },
 }
 
-/** A narrow card (Live with Q&A open): the title stays whole, and the
- * switches and buttons that don't fit beside it get their own row. */
+/** A narrow card (beside another panel): the title stays whole, and the
+ * switches and buttons that don't fit beside it get their own row, while the
+ * close button keeps the corner. */
 export const NarrowHeader: Story = {
   args: {
     groups: WITH_SPEAKERS.map((group) => ({ ...group, recordedSeconds: 1324 })),
@@ -597,6 +753,7 @@ export const NarrowHeader: Story = {
     status: "recording",
     translationLanguage: "English",
     onCheckIn: () => {},
+    onClose: () => {},
     className: "h-full",
   },
   decorators: [
@@ -619,5 +776,26 @@ export const NarrowHeader: Story = {
     await expect(actions.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       title.getBoundingClientRect().bottom
     )
+    const close = canvas.getByRole("button", { name: "Close transcript" })
+    await expect(close.getBoundingClientRect().top).toBeLessThan(
+      title.getBoundingClientRect().bottom
+    )
+  },
+}
+
+/** `onClose` adds a close button in the header's corner, for pages where the
+ * transcript is a panel a toolbar `PanelToggle` opens again. */
+export const Closable: Story = {
+  args: {
+    groups: GROUPS,
+    scope: "group-1",
+    onClose: fn(),
+    className: "h-full",
+  },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Close transcript" })
+    )
+    await expect(args.onClose).toHaveBeenCalledOnce()
   },
 }

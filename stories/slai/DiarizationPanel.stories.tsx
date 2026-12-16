@@ -107,7 +107,7 @@ export const Ready: Story = {
 
 /**
  * A recording with one transcript, shown by speaker: the panel takes the
- * transcript's title and header (Translation, Speakers, Retranscribe), so
+ * transcript's title and header (Translation, Speakers, Retranscribe, close), so
  * turning Speakers off swaps in the TranscriptCard without moving them.
  */
 export const AsTranscript: Story = {
@@ -115,6 +115,7 @@ export const AsTranscript: Story = {
   args: {
     ...Ready.args,
     title: "Transcript",
+    onClose: () => {},
     action: (
       <>
         <HeaderSwitch label="Translation" defaultChecked />

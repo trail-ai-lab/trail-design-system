@@ -83,6 +83,8 @@ import {
   TranscriptEvidenceRow,
   type EvidenceDetails,
 } from "@/components/slai/insight-blocks"
+import { studentNamePattern } from "@/components/slai/lib/student-names"
+import { NamedText } from "@/components/slai/named-text"
 
 /** A course material an answer drew on, e.g. "Unit 3 slides", "p. 12". */
 export interface ChatMaterialSource {
@@ -358,18 +360,30 @@ function Citation({
   )
 }
 
-/** The answer's text, with each valid `[n]` turned into a `Citation`. */
+/** The answer's text, with each valid `[n]` turned into a `Citation` and
+ * students' names in bold. */
 function AnswerText({
   message,
+  names,
   onSourceClick,
 }: {
   message: ChatMessage
+  names?: RegExp
   onSourceClick?: (message: ChatMessage, index: number) => void
 }) {
   const evidence = evidenceOf(message)
   const parts: React.ReactNode[] = []
   const text = message.content
   let last = 0
+  const show = (start: number, end: number) => (
+    <NamedText
+      key={`text-${start}`}
+      text={text}
+      names={names}
+      start={start}
+      end={end}
+    />
+  )
   for (const match of text.matchAll(CITATION)) {
     const number = Number(match[1])
     const cited = evidence[number - 1]
@@ -379,13 +393,15 @@ function AnswerText({
     // punctuation after it, so a line never starts with ", and…".
     const before = text.slice(last, start).replace(/\s+$/, "")
     const wordStart = before.search(/\S+$/)
-    const word = wordStart === -1 ? "" : before.slice(wordStart)
+    // Where that word starts and ends in the whole text
+    const wordEnd = last + before.length
+    const wordFrom = wordStart === -1 ? wordEnd : last + wordStart
     const end = start + match[0].length
     const punctuation = /^[.,;:!?)”’"']*/.exec(text.slice(end))?.[0] ?? ""
-    parts.push(wordStart === -1 ? before : before.slice(0, wordStart))
+    parts.push(show(last, wordFrom))
     parts.push(
       <span key={`${start}-${number}`} className="whitespace-nowrap">
-        {word}
+        {show(wordFrom, wordEnd)}
         <Citation
           number={number}
           evidence={cited}
@@ -400,7 +416,7 @@ function AnswerText({
     )
     last = end + punctuation.length
   }
-  parts.push(text.slice(last))
+  parts.push(show(last, text.length))
   return (
     <p className="text-sm leading-relaxed wrap-anywhere text-foreground">
       {parts}
@@ -638,6 +654,7 @@ function ThinkingLabel({ label }: { label: string }) {
 
 function SessionChatRow({
   message,
+  names,
   onMessageClick,
   onSourceClick,
   onRegenerate,
@@ -646,6 +663,8 @@ function SessionChatRow({
   showActions = true,
 }: {
   message: ChatMessage
+  /** Students' names, bold in answers */
+  names?: RegExp
   onMessageClick?: (message: ChatMessage) => void
   onSourceClick?: (message: ChatMessage, index: number) => void
   onRegenerate?: (message: ChatMessage) => void
@@ -683,13 +702,17 @@ function SessionChatRow({
         onClick={() => onMessageClick?.(message)}
         className="cursor-pointer rounded-md text-left text-sm leading-relaxed wrap-anywhere text-foreground underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        {message.content}
+        <NamedText text={message.content} names={names} />
       </button>
     )
-  } else if (cited) {
-    body = <AnswerText message={message} onSourceClick={onSourceClick} />
   } else {
-    body = message.content
+    body = (
+      <AnswerText
+        message={message}
+        names={names}
+        onSourceClick={onSourceClick}
+      />
+    )
   }
   return (
     <ChatRow
@@ -843,6 +866,7 @@ function GroundingPicker({
  */
 function SessionChatCard({
   messages,
+  studentNames,
   onSend,
   scopeLabel,
   placeholder,
@@ -863,6 +887,8 @@ function SessionChatCard({
   className,
 }: {
   messages: ChatMessage[]
+  /** Students' names, in bold where an answer mentions them */
+  studentNames?: string[]
   onSend?: (text: string) => void
   /** Label of the active scope, e.g. "Group 1" or "All groups" */
   scopeLabel?: string
@@ -907,6 +933,10 @@ function SessionChatCard({
   onCurriculumChange?: (curriculum: boolean) => void
   className?: string
 }) {
+  const names = React.useMemo(
+    () => studentNamePattern(studentNames),
+    [studentNames]
+  )
   const [curriculumOn, setCurriculumOn] = useControllableState({
     value: curriculum,
     defaultValue: defaultCurriculum,
@@ -1003,6 +1033,7 @@ function SessionChatCard({
                     >
                       <SessionChatRow
                         message={message}
+                        names={names}
                         onMessageClick={onMessageClick}
                         onSourceClick={onSourceClick}
                         onRegenerate={onRegenerate}

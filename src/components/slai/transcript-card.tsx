@@ -7,8 +7,8 @@ import {
   CaptionsOffIcon,
   CheckCheckIcon,
   ClockIcon,
-  AudioWaveformIcon,
   LanguagesIcon,
+  ListFilterIcon,
   QrCodeIcon,
   UsersIcon,
 } from "lucide-react"
@@ -34,10 +34,16 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { PanelCloseButton } from "@/components/patterns/panel-close-button"
 import { HeaderSwitch } from "@/components/slai/header-switch"
 import { ALL_GROUPS } from "@/components/slai/group-switcher"
 import { NoisyAudioBanner } from "@/components/slai/noisy-audio-banner"
 import { RecordingTimer } from "@/components/slai/recording-timer"
+import {
+  isStaff,
+  useStudentsOnly,
+  type StudentsOnlyProps,
+} from "@/components/slai/lib/students-only"
 import { SpeakerTags, type SpeakerRole } from "@/components/slai/speaker-tags"
 import { initials } from "@/lib/format"
 import {
@@ -50,7 +56,7 @@ import { TranscriptUtteranceRow } from "@/components/slai/transcript-utterance-r
 /** Who said a live line, when voice matching named them. */
 export interface TranscriptSpeaker {
   name: string
-  /** "teacher" when it's the teacher rather than a student */
+  /** "teacher" or "aide" (a classroom aide) when it isn't a student */
   role?: SpeakerRole
 }
 
@@ -69,9 +75,13 @@ export interface TranscriptEntry {
    * the start of the line instead of `language` beside the name */
   languageCode?: string
   /** Who said it, matched by voice; omit when unknown (the row then shows
-   * no name). Any line with a speaker adds "Names matched by voice" to the
-   * header. */
+   * no name) */
   speaker?: TranscriptSpeaker
+  /** Voice matching hasn't finished with this line, so it may still be named
+   * or split. It shows as muted text under "Identifying speakers…", after the
+   * finished lines, until this is cleared. Set a time limit: matching can
+   * fail. */
+  matching?: boolean
   original: string
   /** Rendered stacked below the original; hidden when identical to it */
   translation?: string
@@ -196,11 +206,39 @@ function TranscriptRow({
   )
 }
 
+/** A line whose speakers aren't known yet: its words, muted like the ones
+ * still being recognized, so it doesn't read as a finished line. */
+function MatchingLine({
+  entry,
+  groupName,
+}: {
+  entry: TranscriptEntry
+  /** Set in the combined view to show which group the line came from */
+  groupName?: string
+}) {
+  return (
+    <div
+      data-slot="transcript-matching-line"
+      className="flex flex-col gap-0.5 pl-9 text-sm leading-relaxed text-muted-foreground italic"
+    >
+      <p>
+        {groupName && `${groupName}: `}
+        {entry.original}
+      </p>
+      {entry.translation && entry.translation !== entry.original && (
+        <p className="text-xs">{entry.translation}</p>
+      )}
+    </div>
+  )
+}
+
 /**
  * Hero card for the live session. Shows the active group's transcript — or
  * every group's, interleaved in time order and badged — with translations
  * stacked below each utterance. A line names its speaker when voice
- * matching identified them (`TranscriptEntry.speaker`). With `languageCode`
+ * matching identified them (`TranscriptEntry.speaker`), and stays below the
+ * finished lines as muted text while that runs (`matching`), so lines don't
+ * change once they're in the transcript. With `languageCode`
  * on entries and `translationLanguageCode`, each text starts with its
  * language's code ("ES …", then "EN …" below); without, the language's name
  * is beside the speaker's. Also used after a session (with
@@ -217,8 +255,11 @@ function TranscriptRow({
  * transcription is off.
  *
  * Lines voice-matched to the teacher (`speaker.role: "teacher"`) are tagged
- * "Teacher", and a "Teacher" switch in the header hides them (shown by
- * default; control it with `showTeacher`).
+ * "Teacher", and a classroom aide's (`"aide"`) "Classroom Aide". Once
+ * either has a line, a "Students only" switch in the header hides them (off by
+ * default; control it with `studentsOnly`). On the Live page the setting is in
+ * the Session menu instead: pass `studentsOnly` alone, and the header only says
+ * "Students only" while it's on.
  *
  * After a session, pass `status={null}` to drop the status badge, and
  * `translationToggle` to add a "Translation" switch that shows or hides the
@@ -258,13 +299,17 @@ function TranscriptCard({
   showTranslations: showTranslationsProp,
   defaultShowTranslations = true,
   onShowTranslationsChange,
-  showTeacher: showTeacherProp,
-  defaultShowTeacher = true,
+  studentsOnly: studentsOnlyProp,
+  defaultStudentsOnly,
+  onStudentsOnlyChange,
+  showTeacher,
+  defaultShowTeacher,
   onShowTeacherChange,
   action,
+  onClose,
   notice,
   className,
-}: {
+}: StudentsOnlyProps & {
   title?: React.ReactNode
   groups: TranscriptGroup[]
   /** Active group id, or `ALL_GROUPS` for the combined view */
@@ -313,16 +358,14 @@ function TranscriptCard({
   showTranslations?: boolean
   defaultShowTranslations?: boolean
   onShowTranslationsChange?: (show: boolean) => void
-  /** The teacher's lines (`speaker.role: "teacher"`) show (controlled). A
-   * "Teacher" switch appears in the header when any line is the teacher's. */
-  showTeacher?: boolean
-  defaultShowTeacher?: boolean
-  onShowTeacherChange?: (show: boolean) => void
   /**
    * Header actions beside the scope badge, after the Translation switch, e.g.
    * a "Speakers" `HeaderSwitch` and a "Retranscribe…" button
    */
   action?: React.ReactNode
+  /** Adds a "Close transcript" button in the header's corner, for a panel the
+   * toolbar's "Transcript" `PanelToggle` opens again */
+  onClose?: () => void
   /** A callout above the lines, e.g. an InsightCallout saying the transcript
    * may be unreliable; shown with the noisy-audio warning */
   notice?: React.ReactNode
@@ -341,13 +384,14 @@ function TranscriptCard({
     onShowTranslationsChange?.(show)
   }
 
-  const [showTeacherState, setShowTeacherState] =
-    React.useState(defaultShowTeacher)
-  const showTeacher = showTeacherProp ?? showTeacherState
-  const setShowTeacher = (show: boolean) => {
-    setShowTeacherState(show)
-    onShowTeacherChange?.(show)
-  }
+  const [studentsOnly, setStudentsOnly] = useStudentsOnly({
+    studentsOnly: studentsOnlyProp,
+    defaultStudentsOnly,
+    onStudentsOnlyChange,
+    showTeacher,
+    defaultShowTeacher,
+    onShowTeacherChange,
+  })
 
   const allRows = React.useMemo(() => {
     if (isAll) {
@@ -360,15 +404,16 @@ function TranscriptCard({
       group: activeGroup,
     }))
   }, [isAll, groups, activeGroup])
-  const hasTeacher = allRows.some(
-    ({ entry }) => entry.speaker?.role === "teacher"
-  )
+  // Set from outside, e.g. the Session menu: no switch here
+  const studentsOnlySetElsewhere =
+    studentsOnlyProp !== undefined && !onStudentsOnlyChange
+  const hasStaff = allRows.some(({ entry }) => isStaff(entry.speaker?.role))
   const rows = React.useMemo(
     () =>
-      showTeacher
-        ? allRows
-        : allRows.filter(({ entry }) => entry.speaker?.role !== "teacher"),
-    [allRows, showTeacher]
+      studentsOnly
+        ? allRows.filter(({ entry }) => !isStaff(entry.speaker?.role))
+        : allRows,
+    [allRows, studentsOnly]
   )
 
   // Each divider goes before the first line after its check-in, or after the
@@ -390,17 +435,30 @@ function TranscriptCard({
     return byIndex
   }, [checkInsProp, checkIn, rows])
 
-  const hasSpeakers = rows.some(({ entry }) => entry.speaker)
-
-  const noisyGroups = (isAll ? groups : activeGroup ? [activeGroup] : [])
-    .filter((group) => group.noisyAudio)
-    .map((group) => group.name)
-
   const highlighted = React.useMemo(() => {
     const ids = new Set(highlightedEntryIds)
     if (highlightedEntryId) ids.add(highlightedEntryId)
     return ids
   }, [highlightedEntryId, highlightedEntryIds])
+
+  // Where the lines still being matched start. Later lines wait with them, so
+  // finished lines are only ever added at the end; a highlighted line (and
+  // the ones before it) shows as finished, so it can be pointed at.
+  const matchingFrom = React.useMemo(() => {
+    const shown = rows.reduce(
+      (last, { entry }, index) => (highlighted.has(entry.id) ? index : last),
+      -1
+    )
+    const first = rows.findIndex(
+      ({ entry }, index) => entry.matching && index > shown
+    )
+    return first === -1 ? rows.length : first
+  }, [rows, highlighted])
+
+  const noisyGroups = (isAll ? groups : activeGroup ? [activeGroup] : [])
+    .filter((group) => group.noisyAudio)
+    .map((group) => group.name)
+
   // Changes when the set of highlighted lines does, not on every new array.
   const highlightKey = [...highlighted].join("\n")
 
@@ -483,105 +541,112 @@ function TranscriptCard({
       data-slot="transcript-card"
       className={cn("flex min-h-0 flex-col", className)}
     >
-      {/* Wraps, so in a narrow card (Q&A open beside it) the actions get their
-          own row instead of squeezing the title. */}
-      <CardHeader className="flex flex-wrap items-center gap-x-3">
-        <CardTitle className="flex flex-auto flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span>{title}</span>
-          {status && <SessionStatusBadge status={status} />}
-          {!isAll && activeGroup?.recordedSeconds !== undefined && (
-            <RecordingTimer
-              seconds={activeGroup.recordedSeconds}
-              compact
-              className="text-sm text-muted-foreground"
-            />
-          )}
-        </CardTitle>
-        {(scopeLabel ||
-          action ||
-          translationToggle ||
-          hasTeacher ||
-          onCheckIn) && (
-          <CardAction className="flex flex-wrap items-center gap-2">
-            {hasTeacher && (
-              <HeaderSwitch
-                label="Teacher"
-                checked={showTeacher}
-                onCheckedChange={setShowTeacher}
+      <CardHeader className="flex items-start gap-x-3">
+        {/* Wraps, so in a narrow card (beside another panel) the actions get
+            their own row instead of squeezing the title; the close button
+            stays in the corner. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <CardTitle className="flex flex-auto flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span>{title}</span>
+            {status && <SessionStatusBadge status={status} />}
+            {!isAll && activeGroup?.recordedSeconds !== undefined && (
+              <RecordingTimer
+                seconds={activeGroup.recordedSeconds}
+                compact
+                className="text-sm text-muted-foreground"
               />
             )}
-            {translationToggle && (
-              <HeaderSwitch
-                label="Translation"
-                checked={showTranslations}
-                onCheckedChange={setShowTranslations}
-              />
-            )}
-            {action}
-            {onCheckIn && transcriptionEnabled && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onCheckIn}
-                disabled={checkingIn || checkInDisabled}
-              >
-                {checkingIn ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <CheckCheckIcon data-icon="inline-start" />
-                )}
-                Check in
-              </Button>
-            )}
-            {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
-          </CardAction>
-        )}
-        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {isAll ? (
-            <span className="flex items-center gap-1">
-              <UsersIcon className="size-3.5" />
-              {groups.length} groups ·{" "}
-              {groups.reduce((total, group) => total + group.memberCount, 0)}{" "}
-              students
-            </span>
-          ) : (
-            <>
-              {activeGroup?.startedAt && (
-                <span className="flex items-center gap-1">
-                  <ClockIcon className="size-3.5" />
-                  Started {activeGroup.startedAt}
-                </span>
+          </CardTitle>
+          {(scopeLabel || action || translationToggle || onCheckIn) && (
+            <CardAction className="flex flex-wrap items-center gap-2">
+              {translationToggle && (
+                <HeaderSwitch
+                  label="Translation"
+                  checked={showTranslations}
+                  onCheckedChange={setShowTranslations}
+                />
               )}
-              {!studentNames.length && (activeGroup?.memberCount ?? 0) > 0 && (
+              {action}
+              {onCheckIn && transcriptionEnabled && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onCheckIn}
+                  disabled={checkingIn || checkInDisabled}
+                >
+                  {checkingIn ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <CheckCheckIcon data-icon="inline-start" />
+                  )}
+                  Check in
+                </Button>
+              )}
+              {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
+            </CardAction>
+          )}
+          {/* The details wrap beside the switch, which keeps its corner */}
+          <div className="flex w-full items-center gap-x-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {isAll ? (
                 <span className="flex items-center gap-1">
                   <UsersIcon className="size-3.5" />
-                  {activeGroup?.memberCount} students
+                  {groups.length} groups ·{" "}
+                  {groups.reduce(
+                    (total, group) => total + group.memberCount,
+                    0
+                  )}{" "}
+                  students
+                </span>
+              ) : (
+                <>
+                  {activeGroup?.startedAt && (
+                    <span className="flex items-center gap-1">
+                      <ClockIcon className="size-3.5" />
+                      Started {activeGroup.startedAt}
+                    </span>
+                  )}
+                  {!studentNames.length &&
+                    (activeGroup?.memberCount ?? 0) > 0 && (
+                      <span className="flex items-center gap-1">
+                        <UsersIcon className="size-3.5" />
+                        {activeGroup?.memberCount} students
+                      </span>
+                    )}
+                </>
+              )}
+              {translationLanguage && showTranslations && (
+                <span className="flex items-center gap-1">
+                  <LanguagesIcon className="size-3.5" />
+                  Translated to {translationLanguage}
                 </span>
               )}
-            </>
-          )}
-          {translationLanguage && showTranslations && (
-            <span className="flex items-center gap-1">
-              <LanguagesIcon className="size-3.5" />
-              Translated to {translationLanguage}
-            </span>
-          )}
-          {hasSpeakers && (
-            <span
-              className="flex items-center gap-1"
-              title="Names come from matching each line to students' voice samples; review confirms them after upload"
-            >
-              <AudioWaveformIcon className="size-3.5" />
-              Names matched by voice
-            </span>
+              {studentsOnlySetElsewhere && studentsOnly && (
+                <span className="flex items-center gap-1">
+                  <ListFilterIcon className="size-3.5" />
+                  Students only
+                </span>
+              )}
+            </div>
+            {hasStaff && !studentsOnlySetElsewhere && (
+              <HeaderSwitch
+                label="Students only"
+                checked={studentsOnly}
+                onCheckedChange={setStudentsOnly}
+                className="shrink-0"
+              />
+            )}
+          </div>
+          {studentNames.length > 0 && (
+            <div className="mt-1 flex w-full flex-wrap gap-2">
+              {studentNames.map((name, index) => (
+                <StudentChip key={`${name}-${index}`} name={name} />
+              ))}
+            </div>
           )}
         </div>
-        {studentNames.length > 0 && (
-          <div className="mt-1 flex w-full flex-wrap gap-2">
-            {studentNames.map((name, index) => (
-              <StudentChip key={`${name}-${index}`} name={name} />
-            ))}
-          </div>
+        {onClose && (
+          <PanelCloseButton aria-label="Close transcript" onClick={onClose} />
         )}
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col p-0">
@@ -648,17 +713,37 @@ function TranscriptCard({
                         label={checkIn.label}
                       />
                     ))}
-                    <TranscriptRow
-                      entry={
-                        showTranslations
-                          ? entry
-                          : { ...entry, translation: undefined }
-                      }
-                      translationLanguage={translationLanguage}
-                      translationLanguageCode={translationLanguageCode}
-                      groupName={isAll ? group?.name : undefined}
-                      isHighlighted={highlighted.has(entry.id)}
-                    />
+                    {index === matchingFrom && (
+                      <p
+                        data-slot="transcript-matching-label"
+                        className="flex items-center gap-2 pl-9 text-xs text-muted-foreground"
+                      >
+                        <Spinner className="size-3" />
+                        Identifying speakers…
+                      </p>
+                    )}
+                    {index >= matchingFrom ? (
+                      <MatchingLine
+                        entry={
+                          showTranslations
+                            ? entry
+                            : { ...entry, translation: undefined }
+                        }
+                        groupName={isAll ? group?.name : undefined}
+                      />
+                    ) : (
+                      <TranscriptRow
+                        entry={
+                          showTranslations
+                            ? entry
+                            : { ...entry, translation: undefined }
+                        }
+                        translationLanguage={translationLanguage}
+                        translationLanguageCode={translationLanguageCode}
+                        groupName={isAll ? group?.name : undefined}
+                        isHighlighted={highlighted.has(entry.id)}
+                      />
+                    )}
                   </React.Fragment>
                 ))}
                 {dividers.get(rows.length)?.map((checkIn) => (

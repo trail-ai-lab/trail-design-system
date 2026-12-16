@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect } from "storybook/test"
+import { expect, fn, screen, waitFor } from "storybook/test"
 
 import { SessionActions } from "@/components/slai/session-actions"
 
@@ -26,6 +26,22 @@ export const ActiveSession: Story = {
   play: async ({ canvas }) => {
     const names = canvas.getAllByRole("button").map((b) => b.textContent)
     await expect(names).toEqual(["Session", "Invite", "End session"])
+  },
+}
+
+/** "Students-only transcript" is checked while the transcript shows only the
+ * students' lines. */
+export const WithStudentsOnly: Story = {
+  args: { ...ActiveSession.args, onStudentsOnlyChange: fn() },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Session" }))
+    await userEvent.click(
+      await screen.findByRole("menuitemcheckbox", {
+        name: "Students-only transcript",
+      })
+    )
+    await expect(args.onStudentsOnlyChange).toHaveBeenCalledWith(true)
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
   },
 }
 

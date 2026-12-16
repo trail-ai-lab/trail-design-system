@@ -15,10 +15,11 @@ const variantClassName = {
 
 /**
  * A toolbar switch that shows or hides one of the page's panels, e.g.
- * "Q&A" or "Audio". Put an icon (`data-icon=
+ * "Transcript" or "Audio". Put an icon (`data-icon=
  * "inline-start"`) and a short label inside; the label is its accessible
  * name and `aria-pressed` its state. Keep the default `outline`; `primary`
- * is for a panel that should stand out from the rest.
+ * is for a panel that should stand out from the rest. A panel that can also
+ * be closed from its own header uses `PanelCloseButton` there.
  *
  * Disable the toggle of the last panel still showing, so the page is never
  * empty.

@@ -32,7 +32,8 @@ export type VoiceprintRecordStatus =
  * Records a voice sample. By default a teacher records a student
  * (`studentName`); `variant="teacher"` is the teacher recording their own
  * (`name`), so their turns in group recordings are named and kept out of
- * the students' results. While recording, the same talking points as
+ * the students' results. `variant="aide"` records a classroom aide (`name`),
+ * for the same reason. While recording, the same talking points as
  * `StudentVoiceRecorder` show: a question that moves on by itself or on
  * "New question", or a passage to read instead.
  *
@@ -61,9 +62,9 @@ function VoiceprintRecordDialog({
   className,
 }: {
   /** `student`: a teacher records a student. `teacher`: a teacher records
-   * their own voiceprint. */
-  variant?: "student" | "teacher"
-  /** The student (or with `variant="teacher"`, the teacher) being
+   * their own voiceprint. `aide`: a teacher records a classroom aide. */
+  variant?: "student" | "teacher" | "aide"
+  /** The student (or with another `variant`, the teacher or aide) being
    * recorded; used in the talking points */
   name?: string
   /** The student being recorded; same as `name` */
@@ -138,7 +139,7 @@ function VoiceprintRecordSteps({
   onRetake,
   onSave,
 }: {
-  variant: "student" | "teacher"
+  variant: "student" | "teacher" | "aide"
   name: string
   status: VoiceprintRecordStatus
   seconds: number
@@ -168,8 +169,10 @@ function VoiceprintRecordSteps({
         </DialogTitle>
         <DialogDescription>
           {isSelf
-            ? `A ${minSeconds} to ${maxSeconds} second sample tells your voice apart from your students' in group recordings, so your turns are marked as yours and never counted as theirs.`
-            : `A ${minSeconds} to ${maxSeconds} second sample helps match ${name} to their voice in group recordings.`}
+            ? `A ${minSeconds} to ${maxSeconds} second sample helps tell your voice apart from your students' in group recordings, so your turns are marked as yours and not counted as theirs.`
+            : variant === "aide"
+              ? `A ${minSeconds} to ${maxSeconds} second sample helps tell ${name}'s voice apart from the students' in this class's group recordings, so their turns are marked Classroom Aide and not counted as a student's.`
+              : `A ${minSeconds} to ${maxSeconds} second sample helps match ${name} to their voice in group recordings.`}
         </DialogDescription>
       </DialogHeader>
 
@@ -197,7 +200,9 @@ function VoiceprintRecordSteps({
                   out loud, or reads the passage instead.
                 </li>
                 <li>
-                  If they speak more than one language, ask them to use each.
+                  {variant === "aide"
+                    ? "Ask them to talk as they do with students."
+                    : "If they speak more than one language, ask them to use each."}
                 </li>
               </>
             )}

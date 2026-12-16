@@ -1,5 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, fn, screen, waitFor } from "storybook/test"
 
 import {
   ContributionPanel,
@@ -88,6 +89,48 @@ export const WithTeacherAndAiTags: Story = {
       { id: "s4", label: "Speaker 4", seconds: 74 },
     ],
     students: ["Teacher", "Asha", "Ben", "Chen", "Dara"],
+  },
+}
+
+/** A classroom aide has their name and a badge, like the teacher. The dropdown
+ * says who is an aide, also when a student has the same name. */
+export const WithClassroomAide: Story = {
+  args: {
+    speakers: [
+      {
+        id: "s1",
+        label: "Speaker 1",
+        seconds: 412,
+        student: "Pat",
+        studentId: "stu_pat",
+      },
+      {
+        id: "s2",
+        label: "Speaker 2",
+        seconds: 96,
+        student: "Pat",
+        studentId: "aide:pat",
+        role: "aide",
+        aiTagged: true,
+      },
+    ],
+    students: [
+      { id: "aide:pat", name: "Pat", role: "aide" },
+      { id: "stu_pat", name: "Pat" },
+      { id: "stu_ben", name: "Ben" },
+    ],
+    onAssign: fn(),
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByText("Classroom Aide")).toBeVisible()
+    await userEvent.click(
+      canvas.getByRole("combobox", { name: "Student for Speaker 1" })
+    )
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Pat (Classroom Aide)" })
+    )
+    await expect(args.onAssign).toHaveBeenCalledWith("s1", "Pat", "aide:pat")
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull())
   },
 }
 

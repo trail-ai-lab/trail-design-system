@@ -69,8 +69,8 @@ export const Named: Story = {
 }
 
 // The teacher joined the group, and speaker identification tagged two speakers:
-// their lines carry "Teacher" and "AI" badges. The "Teacher" switch hides the
-// teacher's lines.
+// their lines carry "Teacher" and "AI" badges. The "Students only" switch
+// hides the teacher's lines.
 export const WithTeacherAndAiTags: Story = {
   args: {
     speakers: [
@@ -80,6 +80,25 @@ export const WithTeacherAndAiTags: Story = {
     ],
     entries: ENTRIES,
     className: "h-full",
+  },
+}
+
+// A classroom aide's lines, found by voice; "Students only" hides them.
+export const WithClassroomAide: Story = {
+  args: {
+    speakers: [
+      { id: "s1", name: "Aarav" },
+      { id: "s2", name: "Pat Morgan", role: "aide", aiTagged: true },
+      { id: "s3", name: "Jordan" },
+    ],
+    entries: ENTRIES,
+    className: "h-full",
+  },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getAllByText("Classroom Aide")[0]).toBeVisible()
+    await userEvent.click(canvas.getByRole("switch", { name: "Students only" }))
+    await expect(canvas.queryByText("Classroom Aide")).toBeNull()
+    await expect(canvas.getAllByText("Jordan")[0]).toBeVisible()
   },
 }
 

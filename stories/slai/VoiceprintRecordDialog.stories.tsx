@@ -85,6 +85,20 @@ export const Teacher: Story = {
   },
 }
 
+/** `variant="aide"`: the teacher records a classroom aide, so the aide's turns
+ * in that class aren't counted as a student's. */
+export const ClassroomAide: Story = {
+  args: { variant: "aide", name: "Pat Morgan", studentName: undefined },
+  play: async () => {
+    await expect(
+      await screen.findByText(/marked Classroom Aide/)
+    ).toBeInTheDocument()
+    await expect(
+      screen.getByText("Pat Morgan has agreed to have their voice recorded.")
+    ).toBeInTheDocument()
+  },
+}
+
 /** The teacher recording: their name in the first talking point. */
 export const TeacherRecording: Story = {
   args: {

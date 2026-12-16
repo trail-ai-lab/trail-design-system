@@ -1,7 +1,7 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, screen, waitFor, within } from "storybook/test"
-import { AudioLinesIcon, MessagesSquareIcon } from "lucide-react"
+import { AudioLinesIcon, ScrollTextIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -100,21 +100,22 @@ function demoAnswer(question: string): Omit<ChatMessage, "id"> {
 
 /**
  * Review of a saved recording (the sidebar's "Recordings"): its audio,
- * Transcript and Summary tabs, and Q&A on the left once opened — the session
+ * Summary and Q&A tabs, and the transcript on the right — the session
  * review's layout for a single recording outside a session. Nothing names
  * the file: the breadcrumb already does.
  */
 function RecordingPage({
   speakers,
   showSpeakers = false,
-  defaultQaVisible = false,
+  defaultTab = "summary",
 }: {
   speakers: DiarizationState
   showSpeakers?: boolean
-  defaultQaVisible?: boolean
+  /** The left panel's open tab */
+  defaultTab?: "summary" | "qa"
 }) {
-  const [tab, setTab] = React.useState("transcript")
-  const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
+  const [tab, setTab] = React.useState<string>(defaultTab)
+  const [transcriptVisible, setTranscriptVisible] = React.useState(true)
   const [audioVisible, setAudioVisible] = React.useState(true)
   // Q&A and the summary stream in; answers cite and suggest follow-ups.
   const chat = useDemoChat({ [SCOPE]: CHAT }, demoAnswer)(SCOPE)
@@ -125,7 +126,7 @@ function RecordingPage({
     const source = message.sources?.[index] ?? ""
     const entry = ENTRIES.find((line) => source.includes(line.original))
     if (entry) {
-      setTab("transcript")
+      setTranscriptVisible(true)
       setHighlightedEntryId(entry.id)
     }
   }
@@ -139,9 +140,12 @@ function RecordingPage({
       }
       toolbar={
         <div className="ml-auto flex items-center gap-2">
-          <PanelToggle pressed={qaVisible} onPressedChange={setQaVisible}>
-            <MessagesSquareIcon data-icon="inline-start" />
-            Q&amp;A
+          <PanelToggle
+            pressed={transcriptVisible}
+            onPressedChange={setTranscriptVisible}
+          >
+            <ScrollTextIcon data-icon="inline-start" />
+            Transcript
           </PanelToggle>
           <PanelToggle pressed={audioVisible} onPressedChange={setAudioVisible}>
             <AudioLinesIcon data-icon="inline-start" />
@@ -163,51 +167,18 @@ function RecordingPage({
           <div
             className={cn(
               "grid gap-(--shell-gap) lg:min-h-0 lg:flex-1",
-              qaVisible && "lg:grid-cols-2"
+              transcriptVisible && "lg:grid-cols-2"
             )}
           >
-            {qaVisible && (
-              <SessionChatCard
-                className="h-(--shell-panel-h) lg:h-full"
-                {...chat}
-                suggestions={STARTER_QUESTIONS}
-                placeholder="Ask about this recording…"
-                thinkingLabel="Reading the recording's transcript"
-                onSourceClick={showSource}
-              />
-            )}
             <Tabs
               value={tab}
               onValueChange={setTab}
               className="h-(--shell-panel-h) min-h-0 lg:h-full"
             >
               <TabsList className="w-full">
-                <TabsTrigger value="transcript">Transcript</TabsTrigger>
                 <TabsTrigger value="summary">Summary</TabsTrigger>
+                <TabsTrigger value="qa">Q&amp;A</TabsTrigger>
               </TabsList>
-              <TabsContent value="transcript" className="min-h-0">
-                <ReviewTranscript
-                  entries={ENTRIES}
-                  speakers={[
-                    {
-                      id: "1",
-                      label: "Speaker 1",
-                      seconds: 8,
-                      student: "Liam",
-                    },
-                    {
-                      id: "2",
-                      label: "Speaker 2",
-                      seconds: 5,
-                      student: "Diego",
-                    },
-                  ]}
-                  students={["Liam", "Diego", "Mateo"]}
-                  defaultShowSpeakers={showSpeakers}
-                  defaultState={speakers}
-                  highlightedEntryId={highlightedEntryId}
-                />
-              </TabsContent>
               <TabsContent value="summary" className="min-h-0">
                 <SummaryCard
                   className="h-full"
@@ -217,7 +188,42 @@ function RecordingPage({
                   onRegenerate={summary.summarize}
                 />
               </TabsContent>
+              <TabsContent value="qa" className="min-h-0">
+                <SessionChatCard
+                  className="h-full"
+                  {...chat}
+                  suggestions={STARTER_QUESTIONS}
+                  placeholder="Ask about this recording…"
+                  thinkingLabel="Reading the recording's transcript"
+                  onSourceClick={showSource}
+                />
+              </TabsContent>
             </Tabs>
+            {transcriptVisible && (
+              <ReviewTranscript
+                className="h-(--shell-panel-h) lg:h-full"
+                onClose={() => setTranscriptVisible(false)}
+                entries={ENTRIES}
+                speakers={[
+                  {
+                    id: "1",
+                    label: "Speaker 1",
+                    seconds: 8,
+                    student: "Liam",
+                  },
+                  {
+                    id: "2",
+                    label: "Speaker 2",
+                    seconds: 5,
+                    student: "Diego",
+                  },
+                ]}
+                students={["Liam", "Diego", "Mateo"]}
+                defaultShowSpeakers={showSpeakers}
+                defaultState={speakers}
+                highlightedEntryId={highlightedEntryId}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -262,7 +268,7 @@ export const SpeakersIdle: Story = {
  * once it's done come Copy, Ask again and follow-ups. A
  * citation's "Show in transcript" highlights its line. */
 export const AskAQuestion: Story = {
-  args: { defaultQaVisible: true },
+  args: { defaultTab: "qa" },
   play: async ({ canvas, userEvent }) => {
     const qa = within(canvas.getByRole("log", { name: "Conversation" }))
     await userEvent.click(
@@ -288,7 +294,6 @@ export const AskAQuestion: Story = {
 /** Summarize writes the summary again: a shimmer, then it streams in. */
 export const Summarize: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Summary" }))
     await userEvent.click(
       await canvas.findByRole("button", { name: "Summarize" })
     )

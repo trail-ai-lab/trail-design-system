@@ -5,17 +5,14 @@ import {
   EllipsisVerticalIcon,
   MicIcon,
   PencilIcon,
-  PlayIcon,
-  RotateCcwIcon,
   Trash2Icon,
   UserMinusIcon,
   UserPlusIcon,
   UsersIcon,
 } from "lucide-react"
 
-import { formatElapsed, initials } from "@/lib/format"
+import { initials } from "@/lib/format"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -40,13 +37,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -56,122 +47,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { AppLink } from "@/components/patterns/link-provider"
-import { AudioPlayerCard } from "@/components/slai/audio-player-card"
 import type { RosterTableStudent } from "@/components/slai/lib/roster"
-
-/** Listen to a voiceprint: the audio URL is fetched when the popover opens. */
-function VoiceprintPlayer({
-  student,
-  getAudioUrl,
-}: {
-  student: RosterTableStudent
-  getAudioUrl: (student: RosterTableStudent) => Promise<string>
-}) {
-  const [src, setSrc] = React.useState<string>()
-  const [error, setError] = React.useState<string>()
-  const duration = student.voiceprint?.durationSeconds
-
-  const load = (open: boolean) => {
-    // Signed URLs are short-lived, so each opening asks for a fresh one.
-    setSrc(undefined)
-    setError(undefined)
-    if (!open) return
-    getAudioUrl(student).then(setSrc, () =>
-      setError("Couldn't load the voiceprint.")
-    )
-  }
-
-  return (
-    <Popover onOpenChange={load}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="xs"
-          aria-label={`Play ${student.name}'s voiceprint`}
-        >
-          <PlayIcon data-icon="inline-start" />
-          <span className="tabular-nums">
-            {duration !== undefined ? formatElapsed(duration) : "Play"}
-          </span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-2">
-        <AudioPlayerCard
-          compact
-          title={`${student.name}'s voiceprint`}
-          src={src}
-          durationSeconds={duration}
-          loading={!src && !error}
-          error={error}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/** The Voiceprint cell: add one, wait for it, listen to it, or try again. */
-function VoiceprintCell({
-  student,
-  onAdd,
-  getAudioUrl,
-}: {
-  student: RosterTableStudent
-  onAdd: (student: RosterTableStudent) => void
-  getAudioUrl?: (student: RosterTableStudent) => Promise<string>
-}) {
-  const voiceprint = student.voiceprint
-  if (voiceprint?.status === "processing") {
-    return (
-      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Spinner />
-        Processing…
-      </span>
-    )
-  }
-  if (voiceprint?.status === "ready") {
-    return (
-      <span className="flex flex-wrap items-center gap-2">
-        {getAudioUrl ? (
-          <VoiceprintPlayer student={student} getAudioUrl={getAudioUrl} />
-        ) : (
-          <Badge variant="secondary">Added</Badge>
-        )}
-        {voiceprint.recordedBy === "student" && (
-          <Badge variant="outline">Recorded by student</Badge>
-        )}
-      </span>
-    )
-  }
-  if (voiceprint?.status === "failed") {
-    return (
-      <span className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="xs"
-          aria-label={`Record ${student.name}'s voiceprint again`}
-          onClick={() => onAdd(student)}
-        >
-          <RotateCcwIcon data-icon="inline-start" />
-          Try again
-        </Button>
-        {voiceprint.error && (
-          <span className="text-sm text-destructive">{voiceprint.error}</span>
-        )}
-      </span>
-    )
-  }
-  return (
-    <Button
-      variant="outline"
-      size="xs"
-      aria-label={`Add ${student.name}'s voiceprint`}
-      onClick={() => onAdd(student)}
-    >
-      <MicIcon data-icon="inline-start" />
-      Add
-    </Button>
-  )
-}
+import { VoiceprintCell } from "@/components/slai/voiceprint-cell"
 
 function StudentRowMenu({
   student,
@@ -414,7 +291,7 @@ function StudentRosterTable({
                   {onAddVoiceprint && (
                     <TableCell>
                       <VoiceprintCell
-                        student={student}
+                        person={student}
                         onAdd={onAddVoiceprint}
                         getAudioUrl={getVoiceprintAudioUrl}
                       />

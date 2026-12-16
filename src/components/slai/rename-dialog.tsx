@@ -24,6 +24,7 @@ import { isNameTaken } from "@/components/slai/lib/name-key"
  * ".mp3") to keep a source's file extension fixed: it shows as a suffix and
  * is excluded from the editable name. Pass `takenNames` (e.g. the other
  * classes' names) to refuse a name already in use, ignoring case and spacing.
+ * Also asks for a new thing's name: `currentName=""` with `submitLabel`.
  */
 function RenameDialog({
   trigger,
@@ -35,6 +36,7 @@ function RenameDialog({
   currentName,
   extension,
   takenNames,
+  submitLabel = "Save",
   loading = false,
   onSubmit,
 }: {
@@ -49,6 +51,8 @@ function RenameDialog({
   extension?: string
   /** Names the new name may not match; don't include `currentName` */
   takenNames?: readonly string[]
+  /** The submit button's label, e.g. "Add" */
+  submitLabel?: string
   loading?: boolean
   /** Receives the new name, with `extension` re-appended when set */
   onSubmit: (name: string) => void
@@ -72,6 +76,7 @@ function RenameDialog({
           currentName={currentName}
           extension={extension}
           takenNames={takenNames}
+          submitLabel={submitLabel}
           loading={loading}
           onCancel={() => setOpen(false)}
           onSubmit={onSubmit}
@@ -85,6 +90,7 @@ function RenameForm({
   currentName,
   extension,
   takenNames = [],
+  submitLabel,
   loading,
   onCancel,
   onSubmit,
@@ -92,6 +98,7 @@ function RenameForm({
   currentName: string
   extension?: string
   takenNames?: readonly string[]
+  submitLabel: string
   loading: boolean
   onCancel: () => void
   onSubmit: (name: string) => void
@@ -136,7 +143,7 @@ function RenameForm({
         </Button>
         <Button disabled={!canSubmit} onClick={submit}>
           {loading && <Spinner data-icon="inline-start" />}
-          {loading ? "Saving…" : "Save"}
+          {loading ? "Saving…" : submitLabel}
         </Button>
       </DialogFooter>
     </>

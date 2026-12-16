@@ -17,6 +17,11 @@ export const AiTagged: Story = { args: { aiTagged: true } }
 /** The teacher, tagged by hand. */
 export const Teacher: Story = { args: { role: "teacher" } }
 
+/** Another adult helping in the room, beside their own name. */
+export const ClassroomAide: Story = {
+  args: { role: "aide" },
+}
+
 /** The teacher, recognized by voice. */
 export const TeacherAiTagged: Story = {
   args: { role: "teacher", aiTagged: true },

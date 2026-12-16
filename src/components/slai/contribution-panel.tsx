@@ -15,7 +15,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { formatElapsed } from "@/lib/format"
 import { SectionLabel } from "@/components/patterns/section-label"
 import { SpeakerAssignDropdown } from "@/components/slai/speaker-assign-dropdown"
-import { SpeakerTags, type SpeakerRole } from "@/components/slai/speaker-tags"
+import {
+  AIDE_LABEL,
+  SpeakerTags,
+  type SpeakerRole,
+} from "@/components/slai/speaker-tags"
 
 export interface ContributionSpeaker {
   id: string
@@ -25,9 +29,9 @@ export interface ContributionSpeaker {
   seconds: number
   /** Assigned student name, if any */
   student?: string
-  /** Roster id of the assigned student, when known */
+  /** Roster id of the assigned student or aide, when known */
   studentId?: string
-  /** "teacher" when the speaker is the teacher rather than a student */
+  /** "teacher" or "aide" (a classroom aide) when the speaker isn't a student */
   role?: SpeakerRole
   /** Who the speaker is was identified automatically; shows an "AI" badge */
   aiTagged?: boolean
@@ -37,6 +41,8 @@ export interface ContributionSpeaker {
 export interface RosterStudent {
   id: string
   name: string
+  /** "aide" for a classroom aide, listed as "Pat Morgan (Classroom Aide)" */
+  role?: SpeakerRole
 }
 
 /** Roster entries as `{id, name}`; plain names (no id) are still accepted. */
@@ -48,6 +54,15 @@ export function rosterName(entry: RosterEntry): string {
 
 export function rosterId(entry: RosterEntry): string | undefined {
   return typeof entry === "string" ? undefined : entry.id
+}
+
+/** The entry in the dropdown: an aide's says so, also apart from a student of
+ * the same name. */
+function optionLabel(entry: RosterEntry): string {
+  const name = rosterName(entry)
+  return typeof entry !== "string" && entry.role === "aide"
+    ? `${name} (${AIDE_LABEL})`
+    : name
 }
 
 /** Distinct, token-based fills for the stacked bar and row dots. */
@@ -91,13 +106,17 @@ function ContributionPanel({
   variant?: "card" | "embedded"
   className?: string
 }) {
-  const names = Array.from(new Set(students.map(rosterName)))
-  const idByName = new Map(
-    students.flatMap((entry) => {
-      const id = rosterId(entry)
-      return id ? [[rosterName(entry), id] as const] : []
-    })
-  )
+  // The last entry with a label wins, as ids always did
+  const byLabel = new Map(students.map((entry) => [optionLabel(entry), entry]))
+  const labels = Array.from(byLabel.keys())
+  // An aide is picked by id, since their label isn't just their name
+  const valueOf = ({ student, studentId, role }: ContributionSpeaker) => {
+    const entry =
+      role === "aide" && studentId
+        ? students.find((s) => rosterId(s) === studentId)
+        : undefined
+    return entry ? optionLabel(entry) : student
+  }
   const total = speakers.reduce((sum, speaker) => sum + speaker.seconds, 0)
   const percent = (seconds: number) =>
     total > 0 ? Math.round((seconds / total) * 100) : 0
@@ -157,15 +176,16 @@ function ContributionPanel({
               </span>
             </div>
             <SpeakerAssignDropdown
-              students={names}
-              value={speaker.student}
-              onValueChange={(student) =>
+              students={labels}
+              value={valueOf(speaker)}
+              onValueChange={(label) => {
+                const entry = label ? byLabel.get(label) : undefined
                 onAssign?.(
                   speaker.id,
-                  student,
-                  student ? idByName.get(student) : undefined
+                  entry ? rosterName(entry) : label,
+                  entry && rosterId(entry)
                 )
-              }
+              }}
               onAddStudent={onAddStudent}
               aria-label={`Student for ${speaker.label}`}
             />

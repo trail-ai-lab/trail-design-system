@@ -12,9 +12,8 @@ export type SummaryQaTab = "summary" | "qa"
 /**
  * Q&A and Summary as tabs in one panel, Q&A first and open by default.
  *
- * @deprecated Live and Session review show them apart: `SessionChatCard` on
- * the left behind a "Q&A" `PanelToggle`, and `SummaryCard` as a tab beside
- * Goals and Transcript.
+ * @deprecated Live and Session review show `GoalsPanel`, `SummaryCard` and
+ * `SessionChatCard` as tabs of their own, with the transcript beside them.
  */
 function SummaryQaPanel({
   summary,

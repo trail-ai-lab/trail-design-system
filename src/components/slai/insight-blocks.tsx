@@ -102,7 +102,9 @@ export interface EvidenceDetails {
 
 /**
  * A passage as the live transcript shows a line: who said it and when, then
- * the words and their translation, each after its language's code.
+ * the words and their translation, each after its language's code. An `icon`
+ * leads the first line and the rest starts under it; with no speaker or time,
+ * it stands beside the words.
  */
 export function EvidencePassage({
   text,
@@ -112,8 +114,13 @@ export function EvidencePassage({
   language,
   languageCode,
   translationLanguageCode,
+  icon,
   className,
-}: EvidenceDetails & { text: string; className?: string }) {
+}: EvidenceDetails & {
+  text: string
+  icon?: React.ReactNode
+  className?: string
+}) {
   const translated = shownTranslation(text, translation)
   const translationCode = translated ? translationLanguageCode : undefined
   // Words of unknown language keep the column when their translation has one
@@ -121,13 +128,15 @@ export function EvidencePassage({
   const meta = [languageCode ? undefined : language, time]
     .filter(Boolean)
     .join(" · ")
-  return (
+  const hasHeading = Boolean(speaker || meta)
+  const passage = (
     <span
       data-slot="evidence-passage"
       className={cn("flex min-w-0 flex-col", className)}
     >
-      {(speaker || meta) && (
+      {hasHeading && (
         <span className="flex flex-wrap items-baseline gap-x-1.5">
+          {icon && <span className="self-center">{icon}</span>}
           {speaker && <span className="font-semibold">{speaker}</span>}
           {meta && (
             <span className="text-muted-foreground tabular-nums">{meta}</span>
@@ -152,6 +161,13 @@ export function EvidencePassage({
         </span>
       )}
     </span>
+  )
+  if (!icon || hasHeading) return passage
+  return (
+    <>
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      {passage}
+    </>
   )
 }
 
@@ -189,11 +205,16 @@ function TranscriptEvidenceRow({
       <span className={cn(EVIDENCE_NUMBER, "mt-0.5")} aria-hidden>
         {number}
       </span>
-      <MessageSquareQuoteIcon
-        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-        aria-hidden
+      <EvidencePassage
+        text={text}
+        {...details}
+        icon={
+          <MessageSquareQuoteIcon
+            className="size-3.5 text-muted-foreground"
+            aria-hidden
+          />
+        }
       />
-      <EvidencePassage text={text} {...details} />
     </>
   )
   return (

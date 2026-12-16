@@ -24,3 +24,13 @@
   --shell-sidebar-width-mobile: 18rem; /* SidebarProvider --sidebar-width on the mobile sheet */
   --shell-sidebar-width-icon: 3rem; /* SidebarProvider --sidebar-width-icon (collapsed rail) */
 }
+
+/* Keeps absolutely positioned content (`sr-only` text) inside a ScrollArea's
+ * scrolled area. Otherwise it spills out below, which makes the card around it
+ * scrollable: bringing a row into view then pushes the card's header out of
+ * sight. Here because components/ui files are only ever replaced by the CLI. */
+@layer base {
+  [data-slot="scroll-area-viewport"] {
+    position: relative;
+  }
+}

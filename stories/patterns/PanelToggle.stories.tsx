@@ -17,8 +17,8 @@ const meta: Meta<typeof PanelToggle> = {
   args: { defaultPressed: true },
   render: (args) => (
     <PanelToggle {...args}>
-      <MessagesSquareIcon data-icon="inline-start" />
-      Q&amp;A
+      <ScrollTextIcon data-icon="inline-start" />
+      Transcript
     </PanelToggle>
   ),
 }

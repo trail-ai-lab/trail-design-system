@@ -3,10 +3,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, screen, waitFor, within } from "storybook/test"
 import {
   AudioLinesIcon,
+  CalendarIcon,
   LibraryIcon,
-  MessagesSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  ScrollTextIcon,
   ShapesIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -352,14 +353,15 @@ const SLAI_SIDEBAR = (
 )
 
 function SessionReviewPage({
-  defaultQaVisible = false,
+  defaultTab = "goals",
 }: {
-  defaultQaVisible?: boolean
+  /** The left panel's open tab */
+  defaultTab?: "goals" | "summary" | "qa" | "activity"
 }) {
   const [scope, setScope] = React.useState(GROUPS[0].id)
   const [audioVisible, setAudioVisible] = React.useState(false)
-  // Q&A is closed until the teacher opens it.
-  const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
+  // The transcript shows on the right until the teacher closes it.
+  const [transcriptVisible, setTranscriptVisible] = React.useState(true)
   // Sample results exist for GOAL only; another standard makes them stale.
   // The session's goals, editable after class from the Goals tab; editing
   // them makes the results stale until the students are checked again.
@@ -405,12 +407,12 @@ function SessionReviewPage({
     ...chatMaterials,
   }
   const hasActivity = (activeGroup?.activity.length ?? 0) > 0
-  // Clicking an answer opens the Transcript tab on the line it cites.
-  const [tabState, setTab] = React.useState("goals")
+  const [tabState, setTab] = React.useState<string>(defaultTab)
   // A group without activity has no Activity tab to stay on.
   const picked = tabState === "activity" && !hasActivity ? "goals" : tabState
   // No goal on: no Goals tab.
-  const tab = picked === "goals" && goals.checksOff ? "transcript" : picked
+  const tab = picked === "goals" && goals.checksOff ? "summary" : picked
+  // Clicking an answer shows the line it cites in the transcript.
   const [highlight, setHighlight] = React.useState<{
     scope: string
     entryId?: string
@@ -426,7 +428,7 @@ function SessionReviewPage({
       if (entry && (isAll || group.id === scope)) {
         setScope(group.id)
         setHighlight({ scope: group.id, entryId: entry.id })
-        setTab("transcript")
+        setTranscriptVisible(true)
         return
       }
     }
@@ -438,7 +440,7 @@ function SessionReviewPage({
       line.original.includes(evidence.quote)
     )
     if (!entry) return
-    setTab("transcript")
+    setTranscriptVisible(true)
     setHighlight({ scope, entryId: entry.id })
   }
 
@@ -457,11 +459,21 @@ function SessionReviewPage({
             value={scope}
             onValueChange={setScope}
           />
-          <div className="ml-auto flex items-center gap-2">
-            <PanelToggle pressed={qaVisible} onPressedChange={setQaVisible}>
-              <MessagesSquareIcon data-icon="inline-start" />
-              Q&amp;A
-            </PanelToggle>
+          {/* When the session was held */}
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <CalendarIcon className="size-4" aria-hidden />
+            Fri, Aug 21, 2026, 3:38 PM
+          </span>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {!isAll && (
+              <PanelToggle
+                pressed={transcriptVisible}
+                onPressedChange={setTranscriptVisible}
+              >
+                <ScrollTextIcon data-icon="inline-start" />
+                Transcript
+              </PanelToggle>
+            )}
             {!isAll && (
               <PanelToggle
                 pressed={audioVisible}
@@ -513,25 +525,29 @@ function SessionReviewPage({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {isAll ? (
           // Combined view: only Summary and Q&A make sense across groups, so
-          // the summary fills the page until Q&A opens beside it.
-          <div
-            className={cn(
-              "grid gap-(--shell-gap) p-(--shell-gap) lg:h-full lg:grid-rows-1",
-              qaVisible && "lg:grid-cols-2"
-            )}
-          >
-            {qaVisible && (
-              <SessionChatCard
-                className="h-(--shell-panel-h) lg:h-full"
-                {...chatProps}
-                suggestions={STARTER_QUESTIONS}
-                onSourceClick={showSource}
-              />
-            )}
-            <SummaryCard
-              className="h-(--shell-panel-h) lg:h-full"
-              {...summaryProps}
-            />
+          // they fill the page.
+          <div className="p-(--shell-gap) lg:h-full">
+            <Tabs
+              value={tab === "qa" ? "qa" : "summary"}
+              onValueChange={setTab}
+              className="h-(--shell-panel-h) min-h-0 lg:h-full"
+            >
+              <TabsList className="w-full">
+                <TabsTrigger value="summary">Summary</TabsTrigger>
+                <TabsTrigger value="qa">Q&amp;A</TabsTrigger>
+              </TabsList>
+              <TabsContent value="summary" className="min-h-0">
+                <SummaryCard className="h-full" {...summaryProps} />
+              </TabsContent>
+              <TabsContent value="qa" className="min-h-0">
+                <SessionChatCard
+                  className="h-full"
+                  {...chatProps}
+                  suggestions={STARTER_QUESTIONS}
+                  onSourceClick={showSource}
+                />
+              </TabsContent>
+            </Tabs>
           </div>
         ) : (
           activeGroup && (
@@ -547,17 +563,9 @@ function SessionReviewPage({
               <div
                 className={cn(
                   "grid gap-(--shell-gap) lg:min-h-0 lg:flex-1",
-                  qaVisible && "lg:grid-cols-2"
+                  transcriptVisible && "lg:grid-cols-2"
                 )}
               >
-                {qaVisible && (
-                  <SessionChatCard
-                    className="h-(--shell-panel-h) lg:h-full"
-                    {...chatProps}
-                    suggestions={STARTER_QUESTIONS}
-                    onSourceClick={showSource}
-                  />
-                )}
                 <Tabs
                   value={tab}
                   onValueChange={setTab}
@@ -567,19 +575,16 @@ function SessionReviewPage({
                     {!goals.checksOff && (
                       <TabsTrigger value="goals">Goals</TabsTrigger>
                     )}
-                    <TabsTrigger value="transcript">Transcript</TabsTrigger>
                     <TabsTrigger value="summary">Summary</TabsTrigger>
+                    <TabsTrigger value="qa">Q&amp;A</TabsTrigger>
                     {hasActivity && (
                       <TabsTrigger value="activity">Activity</TabsTrigger>
                     )}
                   </TabsList>
-                  <TabsContent
-                    value="goals"
-                    // Inset (cancelled by the negative margin) so the cards'
-                    // ring and shadow aren't clipped by the scroll edge.
-                    className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1"
-                  >
+                  <TabsContent value="goals" className="min-h-0">
                     <GoalsPanel
+                      className="h-full"
+                      scopeLabel={scopeLabel}
                       // The recording is here, so each quote can be played:
                       // the app seeks the player to `evidence.seconds`. The
                       // story opens the audio panel.
@@ -595,21 +600,16 @@ function SessionReviewPage({
                     />
                     {goals.dialog}
                   </TabsContent>
-                  <TabsContent value="transcript" className="min-h-0">
-                    <ReviewTranscript
-                      key={activeGroup.id}
-                      scopeLabel={scopeLabel}
-                      entries={toOffsets(activeGroup.entries)}
-                      speakers={activeGroup.speakingTime}
-                      students={activeGroup.speakers.map((s) => s.name)}
-                      defaultState={
-                        "speakersAnalyzed" in activeGroup ? "idle" : "ready"
-                      }
-                      highlightedEntryId={highlightedEntryId}
-                    />
-                  </TabsContent>
                   <TabsContent value="summary" className="min-h-0">
                     <SummaryCard className="h-full" {...summaryProps} />
+                  </TabsContent>
+                  <TabsContent value="qa" className="min-h-0">
+                    <SessionChatCard
+                      className="h-full"
+                      {...chatProps}
+                      suggestions={STARTER_QUESTIONS}
+                      onSourceClick={showSource}
+                    />
                   </TabsContent>
                   {hasActivity && (
                     <TabsContent value="activity" className="min-h-0">
@@ -621,6 +621,21 @@ function SessionReviewPage({
                     </TabsContent>
                   )}
                 </Tabs>
+                {transcriptVisible && (
+                  <ReviewTranscript
+                    key={activeGroup.id}
+                    className="h-(--shell-panel-h) lg:h-full"
+                    onClose={() => setTranscriptVisible(false)}
+                    scopeLabel={scopeLabel}
+                    entries={toOffsets(activeGroup.entries)}
+                    speakers={activeGroup.speakingTime}
+                    students={activeGroup.speakers.map((s) => s.name)}
+                    defaultState={
+                      "speakersAnalyzed" in activeGroup ? "idle" : "ready"
+                    }
+                    highlightedEntryId={highlightedEntryId}
+                  />
+                )}
               </div>
             </div>
           )
@@ -677,7 +692,7 @@ export const Review: Story = { render: () => <SessionReviewPage /> }
 /** Asking about the recording: the shimmer, then a cited answer streams in;
  * once it's done come Copy, Ask again and follow-ups. */
 export const AskAQuestion: Story = {
-  render: () => <SessionReviewPage defaultQaVisible />,
+  render: () => <SessionReviewPage defaultTab="qa" />,
   play: async ({ canvas, userEvent }) => {
     const qa = within(canvas.getByRole("log", { name: "Conversation" }))
     await userEvent.click(
@@ -693,10 +708,10 @@ export const AskAQuestion: Story = {
   },
 }
 
-/** A citation's "Show in transcript" opens the Transcript tab on that line;
- * from All groups it switches to the group that said it. */
+/** A citation's "Show in transcript" shows that line in the transcript;
+ * from All groups, which has none, it switches to the group that said it. */
 export const ShowInTranscript: Story = {
-  render: () => <SessionReviewPage defaultQaVisible />,
+  render: () => <SessionReviewPage defaultTab="qa" />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("radio", { name: /All groups/ }))
     await userEvent.click(
@@ -706,27 +721,31 @@ export const ShowInTranscript: Story = {
       await screen.findByRole("button", { name: "Show in transcript" })
     )
     await waitFor(() =>
-      expect(canvas.getByRole("tab", { name: "Transcript" })).toHaveAttribute(
-        "aria-selected",
-        "true"
-      )
+      expect(canvas.getByRole("log", { name: "Transcript" })).toBeVisible()
+    )
+    // Q&A stays open beside it
+    await expect(canvas.getByRole("tab", { name: "Q&A" })).toHaveAttribute(
+      "aria-selected",
+      "true"
     )
   },
 }
 
 /** A quote behind a student's result is listed like Q&A's sources, with its
- * translation; clicking it opens the Transcript tab on that line. */
+ * translation; clicking it shows that line in the transcript, opening it
+ * first if it's closed. */
 export const ShowEvidenceInTranscript: Story = {
   render: () => <SessionReviewPage />,
   play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Close transcript" })
+    )
     await userEvent.click(
       canvas.getAllByRole("button", {
         name: /^Show in transcript: “Es un segundo más/,
       })[0]
     )
-    await expect(
-      canvas.getByRole("tab", { name: "Transcript" })
-    ).toHaveAttribute("aria-selected", "true")
+    await expect(canvas.getByRole("log", { name: "Transcript" })).toBeVisible()
     await waitFor(() =>
       expect(
         canvasElement.querySelector('[data-highlighted="true"]')

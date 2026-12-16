@@ -4,6 +4,7 @@ import * as React from "react"
 import {
   LanguagesIcon,
   LibraryIcon,
+  ListFilterIcon,
   OctagonXIcon,
   PlusIcon,
   QrCodeIcon,
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -32,11 +34,16 @@ import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
  *
  * With a single group selected, pass its name as `groupName` and handle
  * `onRemoveGroup`: the Session menu offers "Remove {group}…", confirmed first.
+ *
+ * `onStudentsOnlyChange` adds "Students-only transcript", checked while
+ * `studentsOnly`: pass the same `studentsOnly` to `TranscriptCard`.
  */
 function SessionActions({
   onAddActivity,
   onOpenMaterials,
   onOpenLanguageSettings,
+  studentsOnly = false,
+  onStudentsOnlyChange,
   onInviteStudents,
   onEndSession,
   groupName,
@@ -47,6 +54,10 @@ function SessionActions({
   /** Adds "Course materials", e.g. to open `UploadMaterialsSheet` */
   onOpenMaterials?: () => void
   onOpenLanguageSettings?: () => void
+  /** Whether the transcript hides the teacher's and classroom aides' lines */
+  studentsOnly?: boolean
+  /** Adds "Students-only transcript" to the Session menu */
+  onStudentsOnlyChange?: (studentsOnly: boolean) => void
   onInviteStudents?: () => void
   /** Called after the teacher confirms ending the session */
   onEndSession?: () => void
@@ -58,16 +69,19 @@ function SessionActions({
 }) {
   const [confirmRemove, setConfirmRemove] = React.useState(false)
   const canRemoveGroup = groupName !== undefined && onRemoveGroup !== undefined
+  const hasSettings = Boolean(
+    onAddActivity ||
+    onOpenMaterials ||
+    onOpenLanguageSettings ||
+    onStudentsOnlyChange
+  )
 
   return (
     <div
       data-slot="session-actions"
       className={cn("flex items-center gap-2", className)}
     >
-      {(onAddActivity ||
-        onOpenMaterials ||
-        onOpenLanguageSettings ||
-        canRemoveGroup) && (
+      {(hasSettings || canRemoveGroup) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline">
@@ -75,7 +89,7 @@ function SessionActions({
               Session
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuContent align="end" className="min-w-60">
             {onAddActivity && (
               <DropdownMenuItem onClick={onAddActivity}>
                 <PlusIcon />
@@ -94,11 +108,18 @@ function SessionActions({
                 Language settings
               </DropdownMenuItem>
             )}
+            {onStudentsOnlyChange && (
+              <DropdownMenuCheckboxItem
+                checked={studentsOnly}
+                onCheckedChange={onStudentsOnlyChange}
+              >
+                <ListFilterIcon />
+                Students-only transcript
+              </DropdownMenuCheckboxItem>
+            )}
             {canRemoveGroup && (
               <>
-                {(onAddActivity ||
-                  onOpenMaterials ||
-                  onOpenLanguageSettings) && <DropdownMenuSeparator />}
+                {hasSettings && <DropdownMenuSeparator />}
                 <DropdownMenuItem
                   variant="destructive"
                   onSelect={() => setConfirmRemove(true)}

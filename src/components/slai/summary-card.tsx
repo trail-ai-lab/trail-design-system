@@ -86,6 +86,7 @@ export interface SummaryPhase {
 function SummaryCard({
   scopeLabel,
   summary,
+  studentNames,
   loading = false,
   streaming = false,
   onRegenerate,
@@ -108,6 +109,8 @@ function SummaryCard({
   scopeLabel?: string
   /** Generated summary text; empty shows the placeholder */
   summary?: string
+  /** Students' names, in bold where the summary mentions them */
+  studentNames?: string[]
   /** A summary is being written and no text has arrived yet: a shimmer says
    * so above placeholder lines */
   loading?: boolean
@@ -328,7 +331,10 @@ function SummaryCard({
                       the summary may be thin.
                     </p>
                   )}
-                  <SummaryText text={shownSummary} />
+                  <SummaryText
+                    text={shownSummary}
+                    studentNames={studentNames}
+                  />
                 </div>
               ) : (
                 // No summary yet, above the earlier phases
@@ -352,6 +358,7 @@ function SummaryCard({
                         </span>
                         <SummaryText
                           text={phase.summary}
+                          studentNames={studentNames}
                           className="line-clamp-3 text-muted-foreground"
                         />
                       </div>

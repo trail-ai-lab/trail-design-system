@@ -1,17 +1,29 @@
+import * as React from "react"
+
 import { cn } from "@/lib/utils"
+import { studentNamePattern } from "@/components/slai/lib/student-names"
+import { NamedText } from "@/components/slai/named-text"
 
 /**
  * Renders generated summary text: lines starting with "-", "*" or "•"
- * become a bullet list, everything else a paragraph. Shared by the live
+ * become a bullet list, everything else a paragraph. `studentNames` show in
+ * bold. Shared by the live
  * summary, earlier phases and the session review summary.
  */
 function SummaryText({
   text,
+  studentNames,
   className,
 }: {
   text: string
+  /** Shown in bold where the text mentions them, also by first name */
+  studentNames?: string[]
   className?: string
 }) {
+  const names = React.useMemo(
+    () => studentNamePattern(studentNames),
+    [studentNames]
+  )
   const blocks: Array<{ type: "p" | "ul"; lines: string[] }> = []
   for (const raw of text.split("\n")) {
     const line = raw.trim()
@@ -38,11 +50,15 @@ function SummaryText({
         block.type === "ul" ? (
           <ul key={index} className="flex list-disc flex-col gap-1 pl-5">
             {block.lines.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i}>
+                <NamedText text={line} names={names} />
+              </li>
             ))}
           </ul>
         ) : (
-          <p key={index}>{block.lines[0]}</p>
+          <p key={index}>
+            <NamedText text={block.lines[0]} names={names} />
+          </p>
         )
       )}
     </div>

@@ -25,13 +25,18 @@ import { initials } from "@/lib/format"
 import { useControllableState } from "@/lib/use-controllable-state"
 import { SectionLabel } from "@/components/patterns/section-label"
 import { TranscriptUtteranceRow } from "@/components/slai/transcript-utterance-row"
+import {
+  isStaff,
+  useStudentsOnly,
+  type StudentsOnlyProps,
+} from "@/components/slai/lib/students-only"
 import { SpeakerTags, type SpeakerRole } from "@/components/slai/speaker-tags"
 
 export interface RecordedSpeaker {
   id: string
   /** Teacher-assigned name; blank shows the diarized "Speaker N" label */
   name?: string
-  /** "teacher" when the speaker is the teacher rather than a student */
+  /** "teacher" or "aide" (a classroom aide) when the speaker isn't a student */
   role?: SpeakerRole
   /** Who the speaker is was identified automatically; shows an "AI" badge */
   aiTagged?: boolean
@@ -189,8 +194,9 @@ function ManageSpeakers({
  * cites) emphasize those lines and scroll the first into view.
  *
  * A speaker marked `role: "teacher"` (matched to the teacher's voiceprint)
- * is tagged "Teacher", and a "Teacher" switch hides their lines (shown by
- * default; control it with `showTeacher`).
+ * is tagged "Teacher", a classroom aide (`"aide"`) "Classroom Aide". When
+ * either has a line, a "Students only" switch hides them (off by default;
+ * control it with `studentsOnly`).
  */
 function RecordedTranscriptCard({
   speakers: speakersProp,
@@ -206,12 +212,15 @@ function RecordedTranscriptCard({
   manageSpeakersOpen,
   defaultManageSpeakersOpen,
   onManageSpeakersOpenChange,
-  showTeacher: showTeacherProp,
-  defaultShowTeacher = true,
+  studentsOnly: studentsOnlyProp,
+  defaultStudentsOnly,
+  onStudentsOnlyChange,
+  showTeacher,
+  defaultShowTeacher,
   onShowTeacherChange,
   variant = "card",
   className,
-}: {
+}: StudentsOnlyProps & {
   /** Detected speakers; `name` is blank until the teacher assigns one */
   speakers: RecordedSpeaker[]
   entries: RecordedEntry[]
@@ -237,11 +246,6 @@ function RecordedTranscriptCard({
   manageSpeakersOpen?: boolean
   defaultManageSpeakersOpen?: boolean
   onManageSpeakersOpenChange?: (open: boolean) => void
-  /** The teacher's lines (a speaker with `role: "teacher"`) show
-   * (controlled). A "Teacher" switch appears when a speaker is the teacher. */
-  showTeacher?: boolean
-  defaultShowTeacher?: boolean
-  onShowTeacherChange?: (show: boolean) => void
   variant?: "card" | "embedded"
   className?: string
 }) {
@@ -321,26 +325,26 @@ function RecordedTranscriptCard({
       onOpenChange={onManageSpeakersOpenChange}
     />
   )
-  const [showTeacherState, setShowTeacherState] =
-    React.useState(defaultShowTeacher)
-  const showTeacher = showTeacherProp ?? showTeacherState
-  const setShowTeacher = (show: boolean) => {
-    setShowTeacherState(show)
-    onShowTeacherChange?.(show)
-  }
-  const isTeacher = (entry: RecordedEntry) =>
-    byId.get(entry.speakerId)?.role === "teacher"
-  const hasTeacher = entries.some(isTeacher)
-  const teacherSwitch = hasTeacher && (
+  const [studentsOnly, setStudentsOnly] = useStudentsOnly({
+    studentsOnly: studentsOnlyProp,
+    defaultStudentsOnly,
+    onStudentsOnlyChange,
+    showTeacher,
+    defaultShowTeacher,
+    onShowTeacherChange,
+  })
+  const roleOf = (entry: RecordedEntry) => byId.get(entry.speakerId)?.role
+  const hasStaff = entries.some((entry) => isStaff(roleOf(entry)))
+  const studentsSwitch = hasStaff && (
     <HeaderSwitch
-      label="Teacher"
-      checked={showTeacher}
-      onCheckedChange={setShowTeacher}
+      label="Students only"
+      checked={studentsOnly}
+      onCheckedChange={setStudentsOnly}
     />
   )
-  const shown = showTeacher
-    ? entries
-    : entries.filter((entry) => !isTeacher(entry))
+  const shown = studentsOnly
+    ? entries.filter((entry) => !isStaff(roleOf(entry)))
+    : entries
 
   const rows = shown.map((entry) => {
     const speaker = byId.get(entry.speakerId)
@@ -374,7 +378,7 @@ function RecordedTranscriptCard({
         <div className="flex items-center justify-between gap-2">
           <SectionLabel>Transcript</SectionLabel>
           <div className="flex items-center gap-2">
-            {teacherSwitch}
+            {studentsSwitch}
             {manage}
           </div>
         </div>
@@ -392,9 +396,9 @@ function RecordedTranscriptCard({
     >
       <CardHeader>
         <CardTitle>Transcript</CardTitle>
-        {(manage || teacherSwitch) && (
+        {(manage || studentsSwitch) && (
           <CardAction className="flex items-center gap-2">
-            {teacherSwitch}
+            {studentsSwitch}
             {manage}
           </CardAction>
         )}

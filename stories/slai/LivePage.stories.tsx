@@ -1,7 +1,7 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, screen, waitFor, within } from "storybook/test"
-import { MessagesSquareIcon } from "lucide-react"
+import { ScrollTextIcon } from "lucide-react"
 
 import { ActivityPickerSheet } from "@/components/slai/activity-picker"
 import { AppShell } from "@/components/slai/app-shell"
@@ -28,6 +28,7 @@ import {
   TranscriptCard,
   type TranscriptGroup,
 } from "@/components/slai/transcript-card"
+import { Button } from "@/components/ui/button"
 import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
 import { PanelToggle } from "@/components/patterns/panel-toggle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -103,6 +104,53 @@ const toLive = (lines: SessionLine[]): TranscriptGroup["entries"] =>
         : { name: speaker },
   }))
 
+// The adults at Group 1's table. Voice matching names them too, so their
+// lines bring up the transcript's "Students only" switch.
+const TEACHER_LINE: TranscriptGroup["entries"][number] = {
+  id: "teacher-1",
+  timestamp: "3:42 PM",
+  language: "English",
+  languageCode: "EN",
+  speaker: { name: "Ms. Lee", role: "teacher" },
+  original: "How could you find out if that's true?",
+}
+const AIDE_LINE: TranscriptGroup["entries"][number] = {
+  id: "aide-1",
+  timestamp: "3:45 PM",
+  language: "English",
+  languageCode: "EN",
+  speaker: { name: "Pat Morgan", role: "aide" },
+  original: "Check that the protractor sits flat on the table.",
+}
+
+// Group 1's newest line: one line with two students' talk, muted until voice
+// matching finishes, then split and named.
+const WAITING_LINE: TranscriptGroup["entries"][number] = {
+  id: "waiting-1",
+  timestamp: "3:51 PM",
+  language: "English",
+  languageCode: "EN",
+  original: "Should we try forty-five degrees next? Yes, I'll set it up.",
+  matching: true,
+}
+const MATCHED_LINES: TranscriptGroup["entries"] = [
+  {
+    ...WAITING_LINE,
+    matching: false,
+    speaker: { name: "Liam" },
+    original: "Should we try forty-five degrees next?",
+  },
+  {
+    ...WAITING_LINE,
+    id: "waiting-1-2",
+    matching: false,
+    speaker: { name: "Noah" },
+    original: "Yes, I'll set it up.",
+  },
+]
+
+const GROUP_1_LIVE = toLive(GROUP_1_LINES.slice(0, LIVE_LINE_COUNT))
+
 const GROUPS: TranscriptGroup[] = [
   {
     id: "group-1",
@@ -113,7 +161,14 @@ const GROUPS: TranscriptGroup[] = [
     startedAt: "3:38 PM",
     recordedSeconds: 1324,
     students: ["Rosa", "Liam", "Mateo", "Noah"],
-    entries: toLive(GROUP_1_LINES.slice(0, LIVE_LINE_COUNT)),
+    entries: [
+      ...GROUP_1_LIVE.slice(0, 3),
+      TEACHER_LINE,
+      ...GROUP_1_LIVE.slice(3, 6),
+      AIDE_LINE,
+      ...GROUP_1_LIVE.slice(6),
+      WAITING_LINE,
+    ],
   },
   {
     id: "group-2",
@@ -402,7 +457,7 @@ function demoAnswer(question: string, scope: string) {
 
 /** The steps a live goal check reports while it runs. */
 const CHECK_STEPS = [
-  { label: "Reading the transcript", detail: () => "11 lines" },
+  { label: "Reading the transcript", detail: () => "14 lines" },
   { label: "Matching lines to students" },
   {
     label: "Checking the objective and 4.OA.2 for 4 students",
@@ -414,15 +469,16 @@ const CHECK_STEPS = [
 const SLAI_SIDEBAR = <PageSidebar activeNav="live" liveSessionActive />
 
 function ActiveSessionPage({
-  defaultQaVisible = false,
-  defaultTab = "transcript",
+  defaultTab = "goals",
   initialGoals,
+  matchable = false,
 }: {
-  defaultQaVisible?: boolean
+  /** Adds a button that finishes matching Group 1's waiting line */
+  matchable?: boolean
   /** The goals the session started with; sample goals by default */
   initialGoals?: SessionGoalsValue
-  /** The right panel's open tab */
-  defaultTab?: "goals" | "transcript" | "summary"
+  /** The left panel's open tab */
+  defaultTab?: "goals" | "summary" | "qa"
 }) {
   const [tabState, setTab] = React.useState(defaultTab)
   // A check walks through its steps (CheckProgress) before the results.
@@ -431,13 +487,15 @@ function ActiveSessionPage({
   // for the starting goals only, so editing them makes the results stale.
   const goals = useEditableGoals({ onCheck: check.run, initial: initialGoals })
   // No goal on: no Goals tab.
-  const tab = tabState === "goals" && goals.checksOff ? "transcript" : tabState
+  const tab = tabState === "goals" && goals.checksOff ? "summary" : tabState
   // Q&A and summaries stream in; answers cite and suggest follow-ups.
   const chatFor = useDemoChat(CHATS, demoAnswer)
   const summaryFor = useDemoSummary(SUMMARIES)
-  // Q&A is closed until the teacher opens it; the right panel (Goals,
-  // Transcript, Summary) always shows.
-  const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
+  // The transcript shows on the right until the teacher closes it; the left
+  // panel (Goals, Summary, Q&A) always shows.
+  const [transcriptVisible, setTranscriptVisible] = React.useState(true)
+  // Set in the Session menu
+  const [studentsOnly, setStudentsOnly] = React.useState(false)
   const [sheet, setSheet] = React.useState<
     "activity" | "materials" | "language" | "invite" | null
   >(null)
@@ -449,6 +507,18 @@ function ActiveSessionPage({
   const [voiceSamples, setVoiceSamples] = React.useState(true)
   const [groups, setGroups] = React.useState(GROUPS)
   const [scope, setScope] = React.useState(GROUPS[0].id)
+
+  // What the app does when voice matching finishes: the waiting line is
+  // replaced by its named parts.
+  const finishMatching = () =>
+    setGroups((list) =>
+      list.map((group) => ({
+        ...group,
+        entries: group.entries.flatMap((entry) =>
+          entry.id === WAITING_LINE.id ? MATCHED_LINES : [entry]
+        ),
+      }))
+    )
 
   const activeGroup = groups.find((group) => group.id === scope)
   const removeActiveGroup = () => {
@@ -491,7 +561,7 @@ function ActiveSessionPage({
     for (const group of scopes) {
       const entry = group.entries.find((line) => source.includes(line.original))
       if (entry) {
-        setTab("transcript")
+        setTranscriptVisible(true)
         setHighlight({ scope, entryId: entry.id })
         return
       }
@@ -503,10 +573,11 @@ function ActiveSessionPage({
       line.original.includes(evidence.quote)
     )
     if (!entry) return
-    setTab("transcript")
+    setTranscriptVisible(true)
     setHighlight({ scope, entryId: entry.id })
   }
   const summary = summaryFor(scope)
+  const studentNames = groups.flatMap((group) => group.students ?? [])
 
   return (
     <AppShell
@@ -518,20 +589,30 @@ function ActiveSessionPage({
       }
       toolbar={
         <>
+          {matchable && (
+            <Button size="sm" variant="outline" onClick={finishMatching}>
+              Finish matching
+            </Button>
+          )}
           <GroupSwitcher
             groups={groups}
             value={scope}
             onValueChange={setScope}
           />
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-            <PanelToggle pressed={qaVisible} onPressedChange={setQaVisible}>
-              <MessagesSquareIcon data-icon="inline-start" />
-              Q&amp;A
+            <PanelToggle
+              pressed={transcriptVisible}
+              onPressedChange={setTranscriptVisible}
+            >
+              <ScrollTextIcon data-icon="inline-start" />
+              Transcript
             </PanelToggle>
             <SessionActions
               onAddActivity={() => setSheet("activity")}
               onOpenMaterials={() => setSheet("materials")}
               onOpenLanguageSettings={() => setSheet("language")}
+              studentsOnly={studentsOnly}
+              onStudentsOnlyChange={setStudentsOnly}
               onInviteStudents={() => setSheet("invite")}
               onEndSession={() => {}}
               groupName={activeGroup?.name}
@@ -544,51 +625,30 @@ function ActiveSessionPage({
       <div
         className={cn(
           "flex min-h-0 flex-1 flex-col gap-(--shell-gap) p-(--shell-gap)",
-          qaVisible && "lg:grid lg:grid-cols-2"
+          transcriptVisible && "lg:grid lg:grid-cols-2"
         )}
       >
-        {qaVisible && (
-          <SessionChatCard
-            className="h-(--shell-panel-h) lg:h-full"
-            scopeLabel={scopeLabel}
-            {...chatFor(scope)}
-            thinkingLabel={
-              scope === ALL_GROUPS
-                ? "Reading every group's transcript"
-                : `Reading ${scopeLabel}'s transcript`
-            }
-            onSourceClick={showSource}
-            materials={sessionMaterials.counts}
-            onMaterialsClick={() => setSheet("materials")}
-            curriculum={curriculum}
-            onCurriculumChange={setCurriculum}
-            suggestions={STARTER_QUESTIONS}
-          />
-        )}
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as typeof tab)}
           className={cn(
             "h-(--shell-panel-h) min-h-0 lg:h-full",
-            !qaVisible && "h-auto flex-1"
+            !transcriptVisible && "h-auto flex-1"
           )}
         >
           <TabsList className="w-full">
             {!goals.checksOff && <TabsTrigger value="goals">Goals</TabsTrigger>}
-            <TabsTrigger value="transcript">Transcript</TabsTrigger>
             <TabsTrigger value="summary">Summary</TabsTrigger>
+            <TabsTrigger value="qa">Q&amp;A</TabsTrigger>
           </TabsList>
-          <TabsContent
-            value="goals"
-            // Inset (cancelled by the negative margin) so the cards' ring
-            // and shadow aren't clipped by the scroll edge.
-            className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1"
-          >
+          <TabsContent value="goals" className="min-h-0">
             <GoalsPanel
+              className="h-full"
+              scopeLabel={scopeLabel}
               students={scope === "group-1" ? LIVE_INSIGHTS : []}
               provisional
               checkedAt={scope === "group-1" ? "3:49 PM" : undefined}
-              newLines={scope === "group-1" ? 1 : undefined}
+              newLines={scope === "group-1" ? 2 : undefined}
               loading={check.loading}
               progress={check.progress}
               missingSamples={scope === "group-2" ? ["Diego"] : undefined}
@@ -597,27 +657,12 @@ function ActiveSessionPage({
             />
             {goals.dialog}
           </TabsContent>
-          <TabsContent value="transcript" className="min-h-0">
-            <TranscriptCard
-              className="h-full"
-              groups={groups}
-              scope={scope}
-              status={activeGroup?.status ?? "recording"}
-              translationLanguage="English"
-              translationLanguageCode="EN"
-              highlightedEntryId={highlightedEntryId}
-              onHighlightedEntryIdChange={(entryId) =>
-                setHighlight({ scope, entryId })
-              }
-              onCheckIn={checkIn}
-              checkingIn={checkingIn}
-            />
-          </TabsContent>
           <TabsContent value="summary" className="min-h-0">
             <SummaryCard
               className="h-full"
               scopeLabel={scopeLabel}
               summary={summary.summary ?? SUMMARIES[scope]}
+              studentNames={studentNames}
               loading={summary.loading}
               streaming={summary.streaming}
               range="since-checkin"
@@ -627,7 +672,44 @@ function ActiveSessionPage({
               lastCheckIn="3:50 PM"
             />
           </TabsContent>
+          <TabsContent value="qa" className="min-h-0">
+            <SessionChatCard
+              className="h-full"
+              scopeLabel={scopeLabel}
+              {...chatFor(scope)}
+              studentNames={studentNames}
+              thinkingLabel={
+                scope === ALL_GROUPS
+                  ? "Reading every group's transcript"
+                  : `Reading ${scopeLabel}'s transcript`
+              }
+              onSourceClick={showSource}
+              materials={sessionMaterials.counts}
+              onMaterialsClick={() => setSheet("materials")}
+              curriculum={curriculum}
+              onCurriculumChange={setCurriculum}
+              suggestions={STARTER_QUESTIONS}
+            />
+          </TabsContent>
         </Tabs>
+        {transcriptVisible && (
+          <TranscriptCard
+            className="h-(--shell-panel-h) lg:h-full"
+            groups={groups}
+            scope={scope}
+            status={activeGroup?.status ?? "recording"}
+            translationLanguage="English"
+            translationLanguageCode="EN"
+            highlightedEntryId={highlightedEntryId}
+            onHighlightedEntryIdChange={(entryId) =>
+              setHighlight({ scope, entryId })
+            }
+            onCheckIn={checkIn}
+            checkingIn={checkingIn}
+            studentsOnly={studentsOnly}
+            onClose={() => setTranscriptVisible(false)}
+          />
+        )}
       </div>
 
       <ActivityPickerSheet
@@ -739,40 +821,113 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
-/** The Goals tab: each student's progress so far on every session goal (the
- * objective, the standard, WIDA), plus cultural connections and academic
+/** The transcript has Group 1's teacher and classroom aide (Session ›
+ * Students-only transcript hides their lines) and a newest line still waiting for voice
+ * matching. Goals, Summary and Q&A on the left, the transcript on the right. The left
+ * panel opens on Goals: each student's progress so far on every session goal
+ * (the objective, the standard, WIDA), plus cultural connections and academic
  * language (provisional until the recording is uploaded). Group 2 shows the
  * not-checked-yet state, with a student who has no voice sample. */
-export const Goals: Story = {
-  render: () => <ActiveSessionPage defaultTab="goals" />,
+export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
+
+/** Session › Students-only transcript hides the teacher's and classroom
+ * aide's lines. The transcript's header says so while it's on. */
+export const StudentsOnly: Story = {
+  render: () => <ActiveSessionPage />,
+  play: async ({ canvas, userEvent }) => {
+    const log = within(canvas.getByRole("log", { name: "Transcript" }))
+    await expect(log.getByText(TEACHER_LINE.original)).toBeInTheDocument()
+    await expect(log.getByText(AIDE_LINE.original)).toBeInTheDocument()
+    await expect(canvas.queryByText("Students only")).toBeNull()
+    await userEvent.click(canvas.getByRole("button", { name: "Session" }))
+    const item = await screen.findByRole("menuitemcheckbox", {
+      name: "Students-only transcript",
+    })
+    await expect(item).not.toBeChecked()
+    await userEvent.click(item)
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
+    await expect(canvas.getByText("Students only")).toBeVisible()
+    await expect(log.queryByText(TEACHER_LINE.original)).toBeNull()
+    await expect(log.queryByText(AIDE_LINE.original)).toBeNull()
+    await expect(log.getByText("First run took two seconds.")).toBeVisible()
+  },
 }
+
+/** The newest line waits as muted text under "Identifying speakers…" until
+ * voice matching finishes. "Finish matching" (only in this story) does that:
+ * the line joins the transcript split between the two students who spoke. */
+export const IdentifyingSpeakers: Story = {
+  render: () => <ActiveSessionPage matchable />,
+  play: async ({ canvas }) => {
+    const log = within(canvas.getByRole("log", { name: "Transcript" }))
+    await expect(log.getByText("Identifying speakers…")).toBeVisible()
+    await expect(log.getByText(WAITING_LINE.original)).toBeVisible()
+  },
+}
+
+/** The same line once matching has finished. */
+export const SpeakersIdentified: Story = {
+  render: () => <ActiveSessionPage matchable />,
+  play: async ({ canvas, userEvent }) => {
+    const log = within(canvas.getByRole("log", { name: "Transcript" }))
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Finish matching" })
+    )
+    await expect(log.queryByText("Identifying speakers…")).toBeNull()
+    for (const line of MATCHED_LINES) {
+      await expect(log.getByText(line.original)).toBeVisible()
+    }
+  },
+}
+
 /** A quote behind a student's result is listed like Q&A's sources, with its
- * translation; clicking it opens the Transcript tab on that line. */
+ * translation; clicking it shows that line in the transcript, opening it
+ * first if it's closed. */
 export const ShowEvidenceInTranscript: Story = {
-  render: () => <ActiveSessionPage defaultTab="goals" />,
+  render: () => <ActiveSessionPage />,
   play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Close transcript" })
+    )
     await userEvent.click(
       canvas.getAllByRole("button", {
         name: /^Show in transcript: “Fifteen degree/,
       })[0]
     )
-    await expect(
-      canvas.getByRole("tab", { name: "Transcript" })
-    ).toHaveAttribute("aria-selected", "true")
+    await expect(canvas.getByRole("log", { name: "Transcript" })).toBeVisible()
+    // Goals stays open beside it
+    await expect(canvas.getByRole("tab", { name: "Goals" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    )
     await waitFor(() =>
       expect(
         canvasElement.querySelector('[data-highlighted="true"]')
       ).toHaveTextContent("Fifteen degree, two second.")
     )
+    // Only the lines scroll to it: the card, with its header, stays put
+    const card = canvasElement.querySelector('[data-slot="transcript-card"]')!
+    const lines = card.querySelector('[data-slot="scroll-area-viewport"]')!
+    const row = card.querySelector('[data-highlighted="true"]')!
+    await waitFor(() => {
+      const box = lines.getBoundingClientRect()
+      expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.top)
+      expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom)
+    })
+    await expect(card.scrollTop).toBe(0)
+    await expect(card.scrollHeight).toBe(card.clientHeight)
   },
 }
-/** A session started with every goal off: there's no Goals tab, only
- * Transcript and Summary. */
+/** A session started with every goal off: there's no Goals tab, so
+ * the left panel opens on Summary. */
 export const NoGoals: Story = {
   render: () => <ActiveSessionPage initialGoals={NO_GOALS} />,
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("tab", { name: "Goals" })).toBeNull()
+    await expect(canvas.getByRole("tab", { name: "Summary" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    )
   },
 }
 /** Asking a question: the shimmer while SLAI reads the transcript, then
@@ -780,7 +935,7 @@ export const NoGoals: Story = {
  * Ask again and follow-up questions. A citation's "Show in
  * transcript" jumps to that line. */
 export const AskAQuestion: Story = {
-  render: () => <ActiveSessionPage defaultQaVisible />,
+  render: () => <ActiveSessionPage defaultTab="qa" />,
   play: async ({ canvas, userEvent }) => {
     const qa = within(canvas.getByRole("log", { name: "Conversation" }))
     await userEvent.click(
@@ -804,7 +959,7 @@ export const AskAQuestion: Story = {
 /** Checking the students again: the steps tick off as the check runs, then
  * the results return. */
 export const CheckingGoals: Story = {
-  render: () => <ActiveSessionPage defaultTab="goals" />,
+  render: () => <ActiveSessionPage />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Check again" }))
     const steps = await canvas.findByRole("list", { name: "Check progress" })
@@ -820,7 +975,7 @@ export const CheckingGoals: Story = {
 }
 
 /** The teacher records their own voiceprint from the account menu, so their
- * turns (Ms. Lee's, in Group 2) are known; the transcript's "Teacher" switch
+ * turns (Ms. Lee's) are known; the transcript's "Students only" switch
  * hides them. */
 export const TeacherVoiceprint: Story = {
   render: () => <ActiveSessionPage />,
@@ -837,18 +992,23 @@ export const TeacherVoiceprint: Story = {
   },
 }
 
-/** Q&A is closed until the toolbar's "Q&A" opens it, on the left. */
-export const OpenQa: Story = {
+/** The transcript is open on the right at first. Its close button, or the
+ * toolbar's "Transcript", hides it, and the left panel fills the page. */
+export const CloseTranscript: Story = {
   render: () => <ActiveSessionPage />,
   play: async ({ canvas, userEvent }) => {
-    await expect(canvas.queryByRole("log", { name: "Conversation" })).toBeNull()
-    await userEvent.click(canvas.getByRole("button", { name: "Q&A" }))
-    await expect(
-      canvas.getByRole("log", { name: "Conversation" })
-    ).toBeVisible()
+    const toggle = canvas.getByRole("button", { name: "Transcript" })
+    await expect(toggle).toHaveAttribute("aria-pressed", "true")
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Close transcript" })
+    )
+    await expect(canvas.queryByRole("log", { name: "Transcript" })).toBeNull()
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    await userEvent.click(toggle)
+    await expect(canvas.getByRole("log", { name: "Transcript" })).toBeVisible()
   },
 }
-/** The Summary tab, beside Goals and Transcript. */
+/** The Summary tab, between Goals and Q&A. */
 export const Summary: Story = {
   render: () => <ActiveSessionPage defaultTab="summary" />,
   play: async ({ canvas }) => {
