@@ -21,7 +21,6 @@ import {
 } from "./_page-fixtures"
 import {
   SummaryCard,
-  type SummaryRange,
   type SummaryVersion,
 } from "@/components/slai/summary-card"
 import {
@@ -33,7 +32,10 @@ import { PageBreadcrumb } from "@/components/patterns/page-breadcrumb"
 import { PanelToggle } from "@/components/patterns/panel-toggle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GoalsPanel } from "@/components/slai/goals-panel"
-import type { StudentInsight } from "@/components/slai/student-insight-card"
+import type {
+  StudentEvidence,
+  StudentInsight,
+} from "@/components/slai/student-insight-card"
 import {
   GROUP_1_LINES,
   GROUP_2_LINES,
@@ -48,8 +50,9 @@ import { UploadMaterialsSheet } from "@/components/slai/upload-materials-sheet"
 import { useSessionMaterials } from "./_material-fixtures"
 import { NewSessionWithMaterials } from "./_new-session-with-materials"
 import {
+  STARTER_QUESTIONS,
   citedAnswer,
-  quoteLine,
+  citedLines,
   useDemoChat,
   useDemoCheck,
   useDemoSummary,
@@ -92,6 +95,7 @@ const ACTIVITIES = [
 const toLive = (lines: SessionLine[]): TranscriptGroup["entries"] =>
   lines.map(({ speaker, time, ...line }) => ({
     ...line,
+    languageCode: line.language === "Spanish" ? "ES" : "EN",
     timestamp: time,
     speaker:
       speaker === "Ms. Lee"
@@ -127,13 +131,22 @@ const GROUPS: TranscriptGroup[] = [
 // Live goal results for Group 1, from what was said up to 3:49 PM: the
 // session objective, its standard, WIDA for every student and academic
 // language. Rosa's cultural connection comes later, in the session review.
-const MATEO_FIFTEEN = { quote: "Fifteen degree, two second.", time: "3:47 PM" }
+const MATEO_FIFTEEN = {
+  quote: "Fifteen degree, two second.",
+  language: "English",
+  languageCode: "EN",
+  time: "3:47 PM",
+}
 const LIAM_TWICE = {
   quote: "Thirty degrees took one second, so fifteen took two times as long.",
+  language: "English",
+  languageCode: "EN",
   time: "3:48 PM",
 }
 const ROSA_PLAN = {
   quote: "Let's test it with three different angles and time each run.",
+  language: "English",
+  languageCode: "EN",
   time: "3:43 PM",
 }
 
@@ -151,6 +164,7 @@ const LIVE_INSIGHTS: StudentInsight[] = [
           quote: "Si subimos la rampa, la pelota va más rápido.",
           translation: "If we raise the ramp, the ball goes faster.",
           language: "Spanish",
+          languageCode: "ES",
           time: "3:41 PM",
         },
       ],
@@ -238,6 +252,7 @@ const LIVE_INSIGHTS: StudentInsight[] = [
         quote: "Es el doble, porque uno por dos es dos.",
         translation: "It's double, because one times two is two.",
         language: "Spanish",
+        languageCode: "ES",
         time: "3:49 PM",
       },
     ],
@@ -324,7 +339,6 @@ const EARLIER_SUMMARIES: Record<string, SummaryVersion[]> = {
   "group-2": [],
 }
 
-const quote = quoteLine
 const G1 = GROUP_1_LINES
 const G2 = GROUP_2_LINES
 
@@ -343,7 +357,7 @@ const CHATS: Record<string, ChatMessage[]> = {
       content:
         "Group 1. Mateo predicted that a higher ramp is faster [1], and they've timed runs at two angles to compare [2]. That's the comparison the unit asks for [3]. Group 2 has only timed the lowest ramp so far [4].",
       grounding: "transcript-curriculum",
-      sources: [quote(G1[2]), quote(G1[6]), quote(G2[2])],
+      ...citedLines(G1[2], G1[6], G2[2]),
       materials: [
         {
           name: "Unit 3 — Energy and motion.pptx",
@@ -367,7 +381,7 @@ const CHATS: Record<string, ChatMessage[]> = {
       content:
         "Yes. Rosa planned to change only the ramp's angle and time each run [1], and Mateo split the jobs so each run is measured the same way [2].",
       grounding: "transcript",
-      sources: [quote(G1[3]), quote(G1[4])],
+      ...citedLines(G1[3], G1[4]),
       followUps: [
         "Are they reading the protractor correctly?",
         "Does everyone agree on “two times as long”?",
@@ -418,7 +432,7 @@ function ActiveSessionPage({
   const goals = useEditableGoals({ onCheck: check.run, initial: initialGoals })
   // No goal on: no Goals tab.
   const tab = tabState === "goals" && goals.checksOff ? "transcript" : tabState
-  // Q&A and summaries stream in; answers cite, rate and suggest follow-ups.
+  // Q&A and summaries stream in; answers cite and suggest follow-ups.
   const chatFor = useDemoChat(CHATS, demoAnswer)
   const summaryFor = useDemoSummary(SUMMARIES)
   // Q&A is closed until the teacher opens it; the right panel (Goals,
@@ -443,9 +457,9 @@ function ActiveSessionPage({
     setScope(remaining[0]?.id ?? ALL_GROUPS)
   }
   const scopeLabel = scope === ALL_GROUPS ? "All groups" : activeGroup?.name
-  // Summarize covers the whole session; the other button covers the time since
-  // the latest check-in (3:50 PM here), which the transcript's "Check in" marks.
-  const [range, setRange] = React.useState<SummaryRange>("whole-session")
+  // Live summarizes only what was said since the latest check-in (3:50 PM
+  // here), which the transcript's "Check in" marks; the whole session is
+  // summarized in Session review.
   const [checkingIn, setCheckingIn] = React.useState(false)
   const checkIn = () => {
     setCheckingIn(true)
@@ -455,8 +469,7 @@ function ActiveSessionPage({
     {
       id: `${scope}-latest`,
       label: "Aug 21, 4:02 PM",
-      description:
-        range === "whole-session" ? "Whole session" : "Since check-in",
+      description: "Since check-in",
       summary: SUMMARIES[scope],
     },
     ...(EARLIER_SUMMARIES[scope] ?? []),
@@ -476,15 +489,22 @@ function ActiveSessionPage({
       (group) => scope === ALL_GROUPS || group.id === scope
     )
     for (const group of scopes) {
-      const entry = group.entries.find((line) =>
-        source.includes(line.translation ?? line.original)
-      )
+      const entry = group.entries.find((line) => source.includes(line.original))
       if (entry) {
         setTab("transcript")
         setHighlight({ scope, entryId: entry.id })
         return
       }
     }
+  }
+  // A student's quote in Goals does the same, like the sources in Q&A.
+  const showEvidence = (evidence: StudentEvidence) => {
+    const entry = activeGroup?.entries.find((line) =>
+      line.original.includes(evidence.quote)
+    )
+    if (!entry) return
+    setTab("transcript")
+    setHighlight({ scope, entryId: entry.id })
   }
   const summary = summaryFor(scope)
 
@@ -542,10 +562,7 @@ function ActiveSessionPage({
             onMaterialsClick={() => setSheet("materials")}
             curriculum={curriculum}
             onCurriculumChange={setCurriculum}
-            suggestions={[
-              "Which group needs help?",
-              "Summarize misconceptions",
-            ]}
+            suggestions={STARTER_QUESTIONS}
           />
         )}
         <Tabs
@@ -575,6 +592,7 @@ function ActiveSessionPage({
               loading={check.loading}
               progress={check.progress}
               missingSamples={scope === "group-2" ? ["Diego"] : undefined}
+              onEvidenceClick={showEvidence}
               {...goals.panel}
             />
             {goals.dialog}
@@ -586,6 +604,7 @@ function ActiveSessionPage({
               scope={scope}
               status={activeGroup?.status ?? "recording"}
               translationLanguage="English"
+              translationLanguageCode="EN"
               highlightedEntryId={highlightedEntryId}
               onHighlightedEntryIdChange={(entryId) =>
                 setHighlight({ scope, entryId })
@@ -601,17 +620,10 @@ function ActiveSessionPage({
               summary={summary.summary ?? SUMMARIES[scope]}
               loading={summary.loading}
               streaming={summary.streaming}
-              range={range}
-              since={range === "since-checkin" ? "3:50 PM" : undefined}
+              range="since-checkin"
+              since="3:50 PM"
               versions={versions}
-              onRegenerate={() => {
-                setRange("whole-session")
-                summary.summarize()
-              }}
-              onSummarizeSinceCheckIn={() => {
-                setRange("since-checkin")
-                summary.summarize()
-              }}
+              onSummarizeSinceCheckIn={summary.summarize}
               lastCheckIn="3:50 PM"
             />
           </TabsContent>
@@ -735,6 +747,26 @@ export const ActiveSession: Story = { render: () => <ActiveSessionPage /> }
 export const Goals: Story = {
   render: () => <ActiveSessionPage defaultTab="goals" />,
 }
+/** A quote behind a student's result is listed like Q&A's sources, with its
+ * translation; clicking it opens the Transcript tab on that line. */
+export const ShowEvidenceInTranscript: Story = {
+  render: () => <ActiveSessionPage defaultTab="goals" />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getAllByRole("button", {
+        name: /^Show in transcript: “Fifteen degree/,
+      })[0]
+    )
+    await expect(
+      canvas.getByRole("tab", { name: "Transcript" })
+    ).toHaveAttribute("aria-selected", "true")
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-highlighted="true"]')
+      ).toHaveTextContent("Fifteen degree, two second.")
+    )
+  },
+}
 /** A session started with every goal off: there's no Goals tab, only
  * Transcript and Summary. */
 export const NoGoals: Story = {
@@ -745,7 +777,7 @@ export const NoGoals: Story = {
 }
 /** Asking a question: the shimmer while SLAI reads the transcript, then
  * the answer streams in with numbered citations; once it's done come Copy,
- * Ask again, the rating and follow-up questions. A citation's "Show in
+ * Ask again and follow-up questions. A citation's "Show in
  * transcript" jumps to that line. */
 export const AskAQuestion: Story = {
   render: () => <ActiveSessionPage defaultQaVisible />,
@@ -819,6 +851,13 @@ export const OpenQa: Story = {
 /** The Summary tab, beside Goals and Transcript. */
 export const Summary: Story = {
   render: () => <ActiveSessionPage defaultTab="summary" />,
+  play: async ({ canvas }) => {
+    // Only "Summarize since…": the whole session is for Session review
+    await expect(
+      canvas.getByRole("button", { name: "Summarize since 3:50 PM" })
+    ).toBeVisible()
+    await expect(canvas.queryByRole("button", { name: "Summarize" })).toBeNull()
+  },
 }
 export const WaitingForGroups: Story = {
   render: () => <WaitingForGroupsPage />,

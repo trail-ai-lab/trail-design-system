@@ -150,6 +150,41 @@ export function sessionGoalsResult(
   }
 }
 
+/**
+ * The standard sets switched on with no standard picked, by name ("CCSS").
+ * There is nothing to check against in them, so `NewSessionForm` doesn't
+ * start, and `SessionGoalsDrawer` doesn't save, until one is picked or the
+ * set is switched off.
+ */
+export function standardsToPick(
+  value: SessionGoalsValue,
+  {
+    standards,
+    standardFrameworks,
+    standardLabel = "CCSS",
+  }: {
+    standards?: StandardOption[]
+    standardFrameworks?: StandardFramework[]
+    standardLabel?: string
+  }
+): string[] {
+  const { frameworks } = goalsOn(value.assessment)
+  return standardGoalsOf(standards, standardFrameworks, standardLabel)
+    .filter(
+      (goal) =>
+        frameworks.includes(goal.id) &&
+        !goal.standards.some((s) => value.standardCodes.includes(s.code))
+    )
+    .map((goal) => goal.label)
+}
+
+/** "Pick a standard for CCSS, or switch it off, to start." */
+export function pickStandardsText(labels: string[], action: string) {
+  return labels.length === 1
+    ? `Pick a standard for ${labels[0]}, or switch it off, to ${action}.`
+    : `Pick a standard for ${labels.join(" and ")}, or switch them off, to ${action}.`
+}
+
 /** A goal with its own switch; what it needs shows once it's on */
 function GoalSwitch({
   id,
@@ -199,7 +234,8 @@ function GoalSwitch({
  * speaking levels with `widaChecks`. All off by default. Shared by
  * `NewSessionForm` (`goalSwitches`) and `SessionGoalsDrawer`, so a session's
  * goals are set the same way before and after class. Standards stay picked
- * while their row is off; `sessionGoalsResult` gives what to save.
+ * while their row is off; `sessionGoalsResult` gives what to save, and
+ * `standardsToPick` the sets that are on with nothing picked.
  */
 function SessionGoalsFields({
   value: valueProp,

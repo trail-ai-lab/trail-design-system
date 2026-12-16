@@ -259,7 +259,7 @@ export const CheckingWithProgress: Story = {
   },
 }
 
-/** Checking again: the steps show under the line on top, above the old
+/** Checking again: the steps show under the line below the button, above the old
  * results. */
 export const CheckingAgainWithProgress: Story = {
   args: {
@@ -292,14 +292,23 @@ export const Blocked: Story = {
   },
 }
 
-/** In Live: provisional results, when they were checked and how much has
- * been said since; "Check again" stands out once there are new lines. */
+/** In Live: provisional results, with when they were checked and how much has
+ * been said since under "Check again". */
 export const Live: Story = {
   args: {
     provisional: true,
     checkedAt: "10:42 AM",
     newLines: 14,
     onCheck: () => {},
+  },
+  play: async ({ canvas }) => {
+    const checked = canvas.getByText(
+      "Checked at 10:42 AM · 14 new lines since."
+    )
+    const button = canvas.getByRole("button", { name: "Check again" })
+    await expect(checked.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      button.getBoundingClientRect().bottom
+    )
   },
 }
 

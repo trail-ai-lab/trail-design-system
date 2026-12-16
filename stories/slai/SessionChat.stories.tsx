@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, fn, screen, waitFor } from "storybook/test"
+import { expect, fn, screen } from "storybook/test"
 
 import {
   SessionChatCard,
   type ChatMessage,
 } from "@/components/slai/session-chat"
+import { STARTER_QUESTIONS } from "./_ai-demo"
 
 const MESSAGES: ChatMessage[] = [
   {
@@ -43,12 +44,21 @@ const meta: Meta<typeof SessionChatCard> = {
 export default meta
 type Story = StoryObj<typeof SessionChatCard>
 
+/** Before the first question, `suggestions` offers ones to start with; a click
+ * sends it. */
 export const Empty: Story = {
   args: {
     messages: [],
     scopeLabel: "Group 2",
     className: "h-full",
-    suggestions: ["Which group needs help?", "Summarize misconceptions"],
+    suggestions: STARTER_QUESTIONS,
+    onSend: fn(),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: STARTER_QUESTIONS[4] })
+    )
+    await expect(args.onSend).toHaveBeenCalledWith(STARTER_QUESTIONS[4])
   },
 }
 
@@ -199,7 +209,7 @@ export const NoMaterials: Story = {
     materials: { ready: 0 },
     onMaterialsClick: () => {},
     onCurriculumChange: () => {},
-    suggestions: ["Which group needs help?", "Summarize misconceptions"],
+    suggestions: STARTER_QUESTIONS,
   },
 }
 
@@ -329,8 +339,8 @@ const CITED_ANSWER: ChatMessage = {
 }
 
 /** `[n]` in an answer cites its evidence in order (`sources`, then
- * `materials`): each opens that passage. Under a finished answer: Copy, "Ask
- * again" (`onRegenerate`) and a rating (`onFeedback`). The latest answer's
+ * `materials`): each opens that passage. Under a finished answer: Copy and "Ask
+ * again" (`onRegenerate`). The latest answer's
  * `followUps` show under it, one click to send. */
 export const CitationsAndActions: Story = {
   args: {
@@ -339,7 +349,6 @@ export const CitationsAndActions: Story = {
     onSend: fn(),
     onSourceClick: fn(),
     onRegenerate: fn(),
-    onFeedback: fn(),
     messages: [MESSAGES[0], CITED_ANSWER],
   },
   play: async ({ args, canvas, userEvent }) => {
@@ -352,10 +361,7 @@ export const CitationsAndActions: Story = {
     await expect(args.onSourceClick).toHaveBeenCalledWith(CITED_ANSWER, 0)
     await userEvent.keyboard("{Escape}")
 
-    const good = canvas.getByRole("button", { name: "Good response" })
-    await userEvent.click(good)
-    await expect(args.onFeedback).toHaveBeenCalledWith(CITED_ANSWER, "up")
-    await waitFor(() => expect(good).toHaveAttribute("aria-pressed", "true"))
+    await expect(canvas.queryByRole("button", { name: /response$/ })).toBeNull()
 
     await userEvent.click(canvas.getByRole("button", { name: "Ask again" }))
     await expect(args.onRegenerate).toHaveBeenCalledWith(CITED_ANSWER)
@@ -365,6 +371,71 @@ export const CitationsAndActions: Story = {
     )
     await expect(args.onSend).toHaveBeenCalledWith(
       "What should I ask Group 1 next?"
+    )
+  },
+}
+
+/** `sourceDetails` lays each passage out like a line of the live transcript, in
+ * the list of sources and behind its `[n]`: who said it and when, the words,
+ * then their translation, each after its language's code. Students' goals list their evidence the
+ * same way. */
+export const SourceDetails: Story = {
+  args: {
+    scopeLabel: "Group 1",
+    className: "h-full",
+    onSourceClick: fn(),
+    messages: [
+      { id: "1", role: "user", content: "Who compared the two times?" },
+      {
+        id: "2",
+        role: "assistant",
+        content:
+          "Rosa said the time is double [1], and Liam said it's two times as long [2].",
+        grounding: "transcript",
+        sources: [
+          "Rosa: “Es el doble, porque uno por dos es dos.”",
+          "Liam: “Fifteen took two times as long.”",
+        ],
+        sourceDetails: [
+          {
+            speaker: "Rosa",
+            time: "3:49 PM",
+            language: "Spanish",
+            languageCode: "ES",
+            translation: "It's double, because one times two is two.",
+            translationLanguageCode: "EN",
+          },
+          {
+            speaker: "Liam",
+            time: "3:48 PM",
+            language: "English",
+            languageCode: "EN",
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    // The scroller clips what's outside a message: its buttons stay inside
+    const copy = canvas.getByRole("button", { name: "Copy" })
+    const item = copy.closest('[data-slot="message-scroller-item"]')!
+    await expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      item.getBoundingClientRect().left
+    )
+    await userEvent.click(canvas.getByRole("button", { name: "2 sources" }))
+    await expect(
+      await canvas.findByText("It's double, because one times two is two.")
+    ).toBeVisible()
+    const row = canvas.getByRole("button", {
+      name: /^Show in transcript: Rosa: “Es el doble/,
+    })
+    await expect(row.innerText.split(/\s+/).join(" ")).toMatch(
+      /Rosa 3:49 PM ES.* “Es el doble, porque uno por dos es dos\.” EN It's double, because one times two is two\.$/
+    )
+    await userEvent.click(row)
+    await expect(args.onSourceClick).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "2" }),
+      0
     )
   },
 }
@@ -393,7 +464,6 @@ export const Streaming: Story = {
     scopeLabel: "All groups",
     className: "h-full",
     onRegenerate: () => {},
-    onFeedback: () => {},
     messages: [
       MESSAGES[0],
       {

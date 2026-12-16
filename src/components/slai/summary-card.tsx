@@ -75,11 +75,12 @@ export interface SummaryPhase {
  * Summarize sits beside it, like TranscriptCard's header action.
  *
  * `versions` (newest first) adds a history menu: picking an earlier version
- * shows it with a way back to the latest. In a live session, Summarize
- * covers the whole session and, once there is a check-in (`lastCheckIn`),
- * `onSummarizeSinceCheckIn` adds a button beside it for what was said since
- * then; a
- * badge says which one is shown (`range`, with `since` for the check-in time).
+ * shows it with a way back to the latest.
+ *
+ * Session review passes `onRegenerate`: "Summarize" covers the whole session.
+ * Live passes only `onSummarizeSinceCheckIn`: "Summarize since {lastCheckIn}"
+ * covers what was said since then, and reads "Summarize" until there is a
+ * check-in or summary to start from. A badge says which one is shown (`range`, with `since` for the check-in time).
  * Checking in itself happens on `TranscriptCard`.
  */
 function SummaryCard({
@@ -113,11 +114,14 @@ function SummaryCard({
   /** `summary` is still arriving: it shows as it grows, and the buttons wait
    * until it's done */
   streaming?: boolean
-  /** The "Summarize" button */
+  /** Adds "Summarize", for the whole session (Session review). Without it
+   * there is no whole-session button. */
   onRegenerate?: () => void
-  /** Adds "Summarize since {lastCheckIn}"; needs `lastCheckIn` */
+  /** Adds "Summarize since {lastCheckIn}" (Live). Before there is a
+   * `lastCheckIn` it reads "Summarize", unless `onRegenerate` already does. */
   onSummarizeSinceCheckIn?: () => void
-  /** The latest check-in, e.g. "10:42 AM" or "each group's last check-in" */
+  /** Where "Summarize since" starts: the latest check-in or summary, e.g.
+   * "10:42 AM" or "each group's last check-in" */
   lastCheckIn?: string
   /** Nothing was said since `lastCheckIn`, so there is nothing to summarize */
   noNewLines?: boolean
@@ -163,7 +167,10 @@ function SummaryCard({
         ? `Since ${since}`
         : undefined
 
-  const canSummarizeSince = Boolean(onSummarizeSinceCheckIn && lastCheckIn)
+  // With nothing to start from, it covers everything so far, as "Summarize"
+  const canSummarizeSince = Boolean(
+    onSummarizeSinceCheckIn && (lastCheckIn || !onRegenerate)
+  )
 
   // Summarizing, with or without text yet
   const busy = loading || streaming
@@ -177,7 +184,7 @@ function SummaryCard({
     >
       <CardHeader>
         <CardTitle>Summary</CardTitle>
-        {canSummarizeSince && noNewLines && (
+        {canSummarizeSince && lastCheckIn && noNewLines && (
           <CardDescription>Nothing new since {lastCheckIn}</CardDescription>
         )}
         <CardAction className="flex flex-wrap items-center justify-end gap-2">
@@ -225,15 +232,17 @@ function SummaryCard({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRegenerate}
-            disabled={busy}
-          >
-            <RefreshCwIcon data-icon="inline-start" />
-            Summarize
-          </Button>
+          {onRegenerate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onRegenerate}
+              disabled={busy}
+            >
+              <RefreshCwIcon data-icon="inline-start" />
+              Summarize
+            </Button>
+          )}
           {canSummarizeSince && (
             <Button
               variant="outline"
@@ -242,7 +251,7 @@ function SummaryCard({
               disabled={busy || noNewLines}
             >
               <RefreshCwIcon data-icon="inline-start" />
-              Summarize since {lastCheckIn}
+              {lastCheckIn ? `Summarize since ${lastCheckIn}` : "Summarize"}
             </Button>
           )}
           {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}

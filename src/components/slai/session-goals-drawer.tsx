@@ -19,7 +19,9 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import {
   SessionGoalsFields,
+  pickStandardsText,
   sessionGoalsResult,
+  standardsToPick,
   type SessionGoalsResult,
   type SessionGoalsValue,
 } from "@/components/slai/session-goals-fields"
@@ -35,7 +37,8 @@ type FieldProps = Omit<
  * set's standards and WIDA. Opened from the edit
  * button on `GoalsPanel`'s "Session goals" (`onEditGoals`). Each time it
  * opens, the draft starts from `value`; Save gives `onSave` only the goals
- * switched on (`sessionGoalsResult`). Results checked against the old goals
+ * switched on (`sessionGoalsResult`), and waits while a standard set is on
+ * with no standard picked. Results checked against the old goals
  * go stale: show that with `GoalsPanel`'s `stale` and its "Check again".
  * It slides in from the right (`SideDrawer`), like the other side panels.
  */
@@ -107,6 +110,7 @@ function GoalsDraft({
   onSave: (goals: SessionGoalsResult, value: SessionGoalsValue) => void
 }) {
   const [draft, setDraft] = React.useState(value)
+  const toPick = standardsToPick(draft, fieldProps)
   return (
     <>
       <SideDrawerBody className="overflow-x-hidden">
@@ -117,12 +121,17 @@ function GoalsDraft({
           disabled={loading}
         />
       </SideDrawerBody>
-      <SideDrawerFooter className="flex-row justify-end">
+      <SideDrawerFooter className="flex-row flex-wrap items-center justify-end">
+        {toPick.length > 0 && (
+          <p role="status" className="w-full text-sm text-muted-foreground">
+            {pickStandardsText(toPick, "save")}
+          </p>
+        )}
         <Button variant="outline" disabled={loading} onClick={onCancel}>
           Cancel
         </Button>
         <Button
-          disabled={loading}
+          disabled={loading || toPick.length > 0}
           onClick={() => onSave(sessionGoalsResult(draft, fieldProps), draft)}
         >
           {loading && <Spinner data-icon="inline-start" />}

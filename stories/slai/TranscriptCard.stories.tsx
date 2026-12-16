@@ -109,6 +109,54 @@ export const SingleGroup: Story = {
   },
 }
 
+const CODES: Record<string, string> = { English: "EN", Marathi: "MR" }
+
+/** As in Live: each line starts with its language's code, and its translation
+ * with the language it's in. A line in two languages shows both. */
+export const LanguageCodes: Story = {
+  args: {
+    groups: GROUPS.map((group) => ({
+      ...group,
+      entries: [
+        ...group.entries.map((entry) => ({
+          ...entry,
+          languageCode: CODES[entry.language ?? ""],
+        })),
+        {
+          id: "mixed",
+          timestamp: "3:46 PM",
+          language: "Marathi, English",
+          languageCode: "MR/EN",
+          original: "चेंडू fast जातो.",
+          translation: "The ball goes fast.",
+        },
+      ],
+    })),
+    scope: "group-1",
+    translationLanguage: "English",
+    translationLanguageCode: "EN",
+    className: "h-full",
+  },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement)
+      .getByText(/चेंडू वेगाने/)
+      .closest('[data-slot="transcript-utterance-row"]')!
+    const codes = row.querySelectorAll(
+      '[data-slot="transcript-language-code"] [aria-hidden]'
+    )
+    await expect([...codes].map((code) => code.textContent)).toEqual([
+      "MR",
+      "EN",
+    ])
+    // The code replaces the name beside the time, and names itself to
+    // screen readers
+    await expect(within(row as HTMLElement).queryByText("Marathi")).toBeNull()
+    await expect(within(row as HTMLElement).getByText("Marathi:")).toHaveClass(
+      "sr-only"
+    )
+  },
+}
+
 export const AllGroups: Story = {
   args: {
     groups: GROUPS,
@@ -537,5 +585,39 @@ export const WithNotice: Story = {
       </InsightCallout>
     ),
     className: "h-full",
+  },
+}
+
+/** A narrow card (Live with Q&A open): the title stays whole, and the
+ * switches and buttons that don't fit beside it get their own row. */
+export const NarrowHeader: Story = {
+  args: {
+    groups: WITH_SPEAKERS.map((group) => ({ ...group, recordedSeconds: 1324 })),
+    scope: "group-1",
+    status: "recording",
+    translationLanguage: "English",
+    onCheckIn: () => {},
+    className: "h-full",
+  },
+  decorators: [
+    (Story) => (
+      <div className="h-full w-96">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const title = canvas.getByText("Live transcript")
+    // On one line, with nothing past the card's edge
+    await expect(title.getClientRects()).toHaveLength(1)
+    const card = title.closest('[data-slot="transcript-card"]')!
+    const actions = card.querySelector('[data-slot="card-action"]')!
+    const edge = card.getBoundingClientRect().right
+    await expect(actions.getBoundingClientRect().right).toBeLessThan(edge)
+    await expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(24)
+    await expect(actions.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom
+    )
   },
 }

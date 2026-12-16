@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { GlobeIcon, LightbulbIcon } from "lucide-react"
 
-import { InsightItem, TranscriptQuote } from "@/components/slai/insight-blocks"
+import {
+  InsightItem,
+  TranscriptEvidenceRow,
+  TranscriptQuote,
+} from "@/components/slai/insight-blocks"
 
 const meta: Meta = {
   title: "SLAI/InsightBlocks",
@@ -39,6 +43,34 @@ export const ActionPrompt: Story = {
         Ask Mei to explain her grouping strategy using &ldquo;each&rdquo;.
       </span>
     </InsightItem>
+  ),
+}
+
+/** One passage behind an AI result, as Q&A answers and students' goals list
+ * them: numbered, with its translation and (in goals) its time and language codes.
+ * `onClick` shows it in the transcript; `onPlay` plays it. */
+export const EvidenceRows: Story = {
+  render: () => (
+    <div>
+      <TranscriptEvidenceRow
+        number={1}
+        text="Liam: “Fifteen took two times as long.”"
+        onClick={() => {}}
+      />
+      <TranscriptEvidenceRow
+        number={2}
+        text="“Es un segundo más.”"
+        translation="It's one second more."
+        time="11:00"
+        language="Spanish"
+        languageCode="ES"
+        translationLanguageCode="EN"
+        onClick={() => {}}
+        onPlay={() => {}}
+        playLabel="Play from 11:00"
+      />
+      <TranscriptEvidenceRow number={3} text="Not clickable: “Okay, ready.”" />
+    </div>
   ),
 }
 

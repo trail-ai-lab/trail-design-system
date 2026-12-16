@@ -28,6 +28,7 @@ export { NewSessionForm } from "./new-session-form"
 export {
   SessionGoalsFields,
   sessionGoalsResult,
+  standardsToPick,
   type SessionAssessmentValue,
   type SessionGoalsResult,
   type SessionGoalsValue,
@@ -204,7 +205,12 @@ export type {
   StudentSessionData,
 } from "./lib/student-progress"
 export { InsightCallout } from "./insight-callout"
-export { InsightItem, TranscriptQuote } from "./insight-blocks"
+export {
+  InsightItem,
+  TranscriptEvidenceRow,
+  type EvidenceDetails,
+  TranscriptQuote,
+} from "./insight-blocks"
 export { ClassOverviewGrid, type OverviewStudent } from "./class-overview-grid"
 export {
   StudentInsightCard,

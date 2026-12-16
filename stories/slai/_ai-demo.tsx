@@ -1,12 +1,12 @@
 import * as React from "react"
 
 import type { CheckStep } from "@/components/slai/check-progress"
-import type { ChatFeedback, ChatMessage } from "@/components/slai/session-chat"
+import type { ChatMessage } from "@/components/slai/session-chat"
 import type { SessionLine } from "./_session-fixtures"
 
 /**
  * Fakes SLAI's AI on the page stories: answers and summaries that stream in
- * word by word, "Ask again", ratings, and a goal check that walks through
+ * word by word, "Ask again", and a goal check that walks through
  * its steps. Timings are short so the stories stay quick to click through.
  */
 
@@ -54,7 +54,7 @@ function wait(ms: number, track: (stop: () => void) => void) {
 
 /**
  * Q&A per scope: sending a question shows the shimmer, then streams the
- * answer `answerFor` gives; "Ask again" streams it again; ratings stick.
+ * answer `answerFor` gives; "Ask again" streams it again.
  */
 export function useDemoChat(
   initial: Record<string, ChatMessage[]>,
@@ -119,10 +119,6 @@ export function useDemoChat(
         .find((m) => m.role === "user")
       if (question) void answer(scope, question.content, message.id)
     },
-    onFeedback: (message: ChatMessage, feedback: ChatFeedback | null) =>
-      update(scope, (messages) =>
-        messages.map((m) => (m.id === message.id ? { ...m, feedback } : m))
-      ),
   })
 
   return chatProps
@@ -190,9 +186,42 @@ export function useDemoCheck(
   return { loading: current !== undefined, progress, run }
 }
 
-/** How an answer quotes a transcript line: "Speaker: “line”" (in English). */
-export const quoteLine = (line: SessionLine) =>
-  `${line.speaker}: “${line.translation ?? line.original}”`
+/** Questions Q&A offers before the first one is asked. */
+export const STARTER_QUESTIONS = [
+  "What misconceptions are showing up in student conversations?",
+  "What evidence and reasoning are students bringing to discussions?",
+  "Are there any unresolved questions in student conversations?",
+  "Are the students participating equitably?",
+  "Have students been off-task?",
+  "What new ideas or strategies are emerging in student conversations?",
+]
+
+/** The codes transcripts and evidence start each text with. */
+export const LANGUAGE_CODES: Record<string, string> = {
+  English: "EN",
+  Spanish: "ES",
+}
+
+/** What an answer cites: each line as it was said ("Speaker: “line”"), with
+ * its time, language and English translation, like the transcript. */
+export function citedLines(
+  ...lines: (Pick<SessionLine, "speaker" | "original" | "translation"> & {
+    language?: string
+    time?: string
+  })[]
+): Pick<ChatMessage, "sources" | "sourceDetails"> {
+  return {
+    sources: lines.map((line) => `${line.speaker}: “${line.original}”`),
+    sourceDetails: lines.map((line) => ({
+      speaker: line.speaker,
+      time: line.time,
+      language: line.language,
+      languageCode: line.language && LANGUAGE_CODES[line.language],
+      translation: line.translation,
+      translationLanguageCode: "EN",
+    })),
+  }
+}
 
 /** A canned answer to any question, citing the first two of `lines`. */
 export function citedAnswer(
@@ -210,7 +239,7 @@ export function citedAnswer(
         ? `, and ${second.speaker} followed with “${said(second)}” [2]`
         : ""
     }. That's the clearest evidence on this.`,
-    sources: lines.slice(0, 2).map(quoteLine),
+    ...citedLines(...lines.slice(0, 2)),
     followUps,
   }
 }

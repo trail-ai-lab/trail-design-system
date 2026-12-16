@@ -33,7 +33,8 @@ export default meta
 type Story = StoryObj<typeof SessionGoalsDrawer>
 
 /** Opened from the Goals tab: the same switches as the new session form,
- * starting from the session's goals. Save sends only what's switched on. */
+ * starting from the session's goals. Save sends only what's switched on, and
+ * waits while a standard set is on with no standard picked. */
 export const Default: Story = {
   args: { defaultOpen: true },
   play: async ({ canvasElement, args, userEvent }) => {
@@ -44,12 +45,26 @@ export const Default: Story = {
     await userEvent.click(
       within(drawer).getByRole("switch", { name: "NGSS standards" })
     )
-    await userEvent.click(within(drawer).getByRole("button", { name: "Save" }))
+    const save = within(drawer).getByRole("button", { name: "Save" })
+    await expect(save).toBeDisabled()
+    await expect(
+      within(drawer).getByText(
+        "Pick a standard for NGSS, or switch it off, to save."
+      )
+    ).toBeVisible()
+    await userEvent.click(
+      within(drawer).getByRole("switch", { name: "NGSS standards" })
+    )
+    await userEvent.click(
+      within(drawer).getByRole("switch", { name: "WIDA speaking levels" })
+    )
+    await userEvent.click(save)
     await expect(args.onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         standardCodes: SAMPLE_GOALS.standardCodes,
         assessment: expect.objectContaining({
-          frameworks: ["ccss-math", "ngss"],
+          frameworks: ["ccss-math"],
+          wida: false,
         }),
       }),
       expect.anything()

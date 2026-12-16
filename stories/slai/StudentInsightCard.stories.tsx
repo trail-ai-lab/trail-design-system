@@ -186,8 +186,32 @@ export const LegacyNativeEnglish: Story = {
   },
 }
 
-/** Session review: `onPlayEvidence` adds a play button beside each quote's
- * time (goals, WIDA criteria, cultural connections); the app plays the
+/** Quotes look like the evidence under a Q&A answer, each with its
+ * translation. With `onEvidenceClick` each is a button, e.g. to show it in the
+ * transcript. */
+export const ClickableEvidence: Story = {
+  args: { student: INSIGHTS[0], defaultOpen: true, onEvidenceClick: fn() },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByText("It's one second more.")).toBeVisible()
+    // Like a live transcript line: the time, "ES" and the words, "EN" and
+    // the translation
+    const row = canvas.getByRole("button", { name: /Es un segundo más/ })
+    await expect(row.innerText.split(/\s+/).join(" ")).toMatch(
+      /11:00 ES.* “Es un segundo más\.” EN It's one second more\.$/
+    )
+    await userEvent.click(
+      canvas.getByRole("button", {
+        name: /^Show in transcript: “Es un segundo más/,
+      })
+    )
+    await expect(args.onEvidenceClick).toHaveBeenCalledWith(
+      INSIGHTS[0].evidence?.[0]
+    )
+  },
+}
+
+/** Session review: `onPlayEvidence` adds a play button beside each quote
+ * (goals, WIDA criteria, cultural connections); the app plays the
  * recording from `evidence.seconds`. Not in Live, where there's no
  * recording yet. */
 export const PlayEvidence: Story = {

@@ -21,7 +21,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { SectionLabel } from "@/components/patterns/section-label"
-import { InsightItem, TranscriptQuote } from "@/components/slai/insight-blocks"
+import {
+  InsightItem,
+  TranscriptEvidenceRow,
+} from "@/components/slai/insight-blocks"
 import { VerdictBadge, VerdictIcon } from "@/components/slai/verdict-badge"
 import {
   VERDICT_LABELS,
@@ -41,9 +44,11 @@ export interface StudentEvidence {
   quote: string
   /** English translation when the quote is in another language */
   translation?: string
-  /** Language the quote was said in, in plain English, e.g. "Spanish";
-   * omit for English */
+  /** Language the quote was said in, in plain English, e.g. "Spanish" */
   language?: string
+  /** Its code, e.g. "ES", shown before the quote as in the live transcript;
+   * without it `language` shows beside the time */
+  languageCode?: string
   /** Where it was said, e.g. "4:12" into the recording or "10:42 AM" */
   time?: string
   /** Where it starts in the recording, in seconds, for playing it back */
@@ -167,6 +172,8 @@ export function studentCardId(studentId: string) {
  * each standard — with its verdict, reasoning and the quotes behind it, then
  * "WIDA speaking" (level, each criterion with its quotes, functions heard),
  * "Cultural connection", "Academic language used" and a "Next step".
+ * Quotes are listed like the evidence under a Q&A answer
+ * (`TranscriptEvidenceRow`), each with its translation.
  * Students marked "Not yet" on the objective or a standard get an
  * emphasized border; a WIDA level never does, since it isn't pass/fail. With
  * nothing to expand, the card doesn't open.
@@ -178,6 +185,7 @@ function StudentInsightCard({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
+  onEvidenceClick,
   onPlayEvidence,
   hideStandard = false,
   className,
@@ -198,7 +206,10 @@ function StudentInsightCard({
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
-  /** Adds a play button beside each quote's time, e.g. in Session review
+  /** Makes each quote a button, e.g. to show it in the transcript (like
+   * `SessionChatCard`'s `onSourceClick`) */
+  onEvidenceClick?: (evidence: StudentEvidence) => void
+  /** Adds a play button beside each quote, e.g. in Session review
    * where the recording is there to play (not in Live) */
   onPlayEvidence?: (evidence: StudentEvidence) => void
   className?: string
@@ -266,7 +277,9 @@ function StudentInsightCard({
     ]) === "not-yet"
 
   return (
-    <PlayEvidenceContext.Provider value={onPlayEvidence}>
+    <EvidenceActionsContext.Provider
+      value={{ onClick: onEvidenceClick, onPlay: onPlayEvidence }}
+    >
       <Collapsible
         open={hasDetail && open}
         onOpenChange={setOpen}
@@ -455,7 +468,7 @@ function StudentInsightCard({
           )}
         </Card>
       </Collapsible>
-    </PlayEvidenceContext.Provider>
+    </EvidenceActionsContext.Provider>
   )
 }
 
@@ -536,29 +549,44 @@ function WidaSection({ level }: { level: StudentWidaLevel }) {
   )
 }
 
-/** The student's quotes, each labelled with its language and time. */
-/** The card's `onPlayEvidence`, for every quote in it (goals, WIDA
- * criteria, cultural connections). */
-const PlayEvidenceContext = React.createContext<
-  ((evidence: StudentEvidence) => void) | undefined
->(undefined)
+/** The card's `onEvidenceClick` and `onPlayEvidence`, for every quote in it
+ * (goals, WIDA criteria, cultural connections). */
+const EvidenceActionsContext = React.createContext<{
+  onClick?: (evidence: StudentEvidence) => void
+  onPlay?: (evidence: StudentEvidence) => void
+}>({})
 
+/** The student's quotes, numbered like the evidence under a Q&A answer, each
+ * laid out like a live transcript line: the time, the quote, then its English
+ * translation, each text after its language's code. */
 function Quotes({ evidence = [] }: { evidence?: StudentEvidence[] }) {
-  const onPlay = React.useContext(PlayEvidenceContext)
-  return evidence.map((item, index) => {
-    const label = [item.language, item.time].filter(Boolean).join(" · ")
-    const canPlay = onPlay && (item.time || item.seconds !== undefined)
-    return (
-      <TranscriptQuote
-        key={index}
-        label={label || undefined}
-        quote={item.quote}
-        translation={item.translation}
-        onPlay={canPlay ? () => onPlay(item) : undefined}
-        playLabel={item.time ? `Play from ${item.time}` : "Play"}
-      />
-    )
-  })
+  const { onClick, onPlay } = React.useContext(EvidenceActionsContext)
+  if (evidence.length === 0) return null
+  return (
+    // Rows have their own padding; line their numbers up with the text above
+    <div data-slot="student-evidence" className="-mx-2 flex flex-col gap-0.5">
+      {evidence.map((item, index) => {
+        const canPlay = onPlay && (item.time || item.seconds !== undefined)
+        return (
+          <TranscriptEvidenceRow
+            key={index}
+            number={index + 1}
+            text={`“${item.quote}”`}
+            translation={
+              item.translation === item.quote ? undefined : item.translation
+            }
+            time={item.time}
+            language={item.language}
+            languageCode={item.languageCode}
+            translationLanguageCode="EN"
+            onClick={onClick && (() => onClick(item))}
+            onPlay={canPlay ? () => onPlay(item) : undefined}
+            playLabel={item.time ? `Play from ${item.time}` : "Play"}
+          />
+        )
+      })}
+    </div>
+  )
 }
 
 /** One titled part of an open card: a goal, cultural connection, academic

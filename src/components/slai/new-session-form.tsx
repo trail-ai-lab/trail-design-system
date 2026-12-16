@@ -56,7 +56,9 @@ import {
   ALL_STANDARDS,
   NO_ASSESSMENT,
   SessionGoalsFields,
+  pickStandardsText,
   sessionGoalsResult,
+  standardsToPick,
   type SessionAssessmentValue,
 } from "@/components/slai/session-goals-fields"
 
@@ -77,7 +79,8 @@ const NEW_CLASS = "__new_class__"
  * With `goalSwitches` the teacher picks which goals this session's talk is
  * checked against: every goal is listed with its own switch (the objective,
  * each of `standardFrameworks`, WIDA), all off by default. Only goals switched
- * on reach `onStartSession`; with none on, `assessment.enabled` is false.
+ * on reach `onStartSession`; with none on, `assessment.enabled` is false. A
+ * standard set that's on needs a standard picked before the session can start.
  *
  * Give it the page's full width: a wide card has two columns, a narrow one
  * stacks them.
@@ -249,6 +252,13 @@ function NewSessionForm({
       defaultValue: { ...NO_ASSESSMENT, ...defaultAssessment },
       onChange: onAssessmentChange,
     })
+
+  const toPick = goalSwitches
+    ? standardsToPick(
+        { assessment, objective, standardCodes },
+        { standards, standardFrameworks, standardLabel }
+      )
+    : []
 
   const startSession = () => {
     const codes = standards ? standardCodes : []
@@ -558,10 +568,17 @@ function NewSessionForm({
           </div>
         </FieldGroup>
       </CardContent>
-      <CardFooter className="@container/new-session-footer">
+      <CardFooter className="@container/new-session-footer flex-wrap justify-end gap-3">
+        {toPick.length > 0 && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {pickStandardsText(toPick, "start")}
+          </p>
+        )}
         <Button
-          className="w-full @3xl/new-session-footer:ml-auto @3xl/new-session-footer:w-auto"
-          disabled={!resolvedClass || classTaken || loading}
+          className="w-full @3xl/new-session-footer:w-auto"
+          disabled={
+            !resolvedClass || classTaken || loading || toPick.length > 0
+          }
           onClick={startSession}
         >
           {loading ? (

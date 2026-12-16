@@ -5,6 +5,53 @@ see [VERSIONING.md](VERSIONING.md) for which changes bump which number.
 
 ## Unreleased
 
+### Minor Changes
+
+- **Evidence looks the same in Goals and Q&A.** New **`TranscriptEvidenceRow`**: a numbered
+  transcript passage with its translation below, used for a Q&A answer's sources and for the quotes
+  in `StudentInsightCard` (goals, WIDA criteria, cultural connections). Quotes read like the live
+  transcript: the time, then the quote and its translation, each after its language's code
+  (`StudentEvidence.languageCode`). Stories:
+  **SLAI/InsightBlocks › Evidence rows**, **SLAI/StudentInsightCard › Clickable evidence**.
+- **Students' evidence opens in the transcript:** `GoalsPanel` and `StudentInsightCard`
+  `onEvidenceClick` make each quote a button, like `SessionChatCard` `onSourceClick`. Stories:
+  **SLAI/Pages/Live** and **Session › Show evidence in transcript**.
+- **Q&A sources read like the live transcript too:** `ChatMessage.sourceDetails`, in the order of
+  `sources`, gives each passage its speaker, time, language codes and translation, in the list and
+  behind its `[n]`. Story: **SLAI/SessionChat › Source details**.
+- **Empty Q&A invites a first question.** `SessionChatCard` with `suggestions` says "Start with one of
+  these, or type your own question.", and scrolls when they don't fit. Its text no longer reads "what
+  All groups is discussing". Story: **SLAI/SessionChat › Empty**.
+- `SessionChatCard`: the Copy and "Ask again" icons under an answer are smaller and no longer cut off on
+  the left.
+- **A session can't start with a standard set on and no standard picked.** `NewSessionForm` (with
+  `goalSwitches`) disables "Start session" and says which set needs one; `SessionGoalsDrawer` does the
+  same for Save. New `standardsToPick` lists those sets. Story:
+  **SLAI/NewSessionForm › Standard not picked**.
+- **Live summarizes only since the last check-in or summary.** `SummaryCard` shows the whole-session
+  "Summarize" only with `onRegenerate` (Session review); it used to show without a handler too. With
+  only `onSummarizeSinceCheckIn` (Live) there is one button, "Summarize since {lastCheckIn}", or
+  "Summarize" before there is a `lastCheckIn`. Stories: **SLAI/SummaryCard › With check in / Live first
+  summary**.
+- **Transcript lines start with their language's code** ("ES …", then "EN …" for the translation):
+  `TranscriptEntry.languageCode` and `TranscriptCard` `translationLanguageCode` (also on
+  `TranscriptUtteranceRow`), and for lines by speaker `RecordedEntry.languageCode` and
+  `RecordedTranscriptCard` `translationLanguageCode`. The code replaces the language's name beside the speaker's; without one
+  the row is unchanged. Stories: **SLAI/TranscriptCard › Language codes**,
+  **SLAI/RecordedTranscript › Language codes**.
+- Transcripts (`TranscriptCard`, `RecordedTranscriptCard`): speakers' names are larger and bolder, so
+  they're easier to spot, and translations are italic, like the ones under evidence.
+- `TranscriptCard`: in a narrow card (Live with Q&A open) the title is no longer squeezed or cut off;
+  the switches, "Check in" and group badge move to their own row when they don't fit beside it. Story:
+  **SLAI/TranscriptCard › Narrow header**.
+- `GoalsPanel`: when the results were checked ("Checked at 11:19 AM · 290 new lines since.") is now
+  under "Check again", not beside it.
+
+### Deprecated
+
+- `SessionChatCard` `onFeedback`, `ChatMessage.feedback` and `ChatFeedback`: SLAI no longer shows
+  thumbs up and down under answers. They still work when passed; leave them out.
+
 ## 3.17.0
 
 Install with `github:trail-ai-lab/trail-design-system#v3.17.0`.

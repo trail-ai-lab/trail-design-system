@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect } from "storybook/test"
 
 import { RecordedTranscriptCard } from "@/components/slai/recorded-transcript-card"
 
@@ -144,5 +145,35 @@ export const HighlightedLines: Story = {
     entries: ENTRIES,
     highlightedEntryIds: ["2", "4"],
     className: "h-full",
+  },
+}
+
+/** With `languageCode` and `translationLanguageCode`, each text starts with its
+ * language, like the live transcript; a turn in two languages has both. */
+export const LanguageCodes: Story = {
+  args: {
+    speakers: SPEAKERS,
+    entries: [
+      ...ENTRIES.map((entry) => ({
+        ...entry,
+        languageCode: entry.language === "Marathi" ? "MR" : "EN",
+      })),
+      {
+        id: "5",
+        speakerId: "s1",
+        timestamp: "3:44 PM",
+        language: "Marathi, English",
+        languageCode: "MR/EN",
+        original: "मी वेळ मोजतो. Ready, go!",
+        translation: "I'll time it. Ready, go!",
+      },
+    ],
+    translationLanguage: "English",
+    translationLanguageCode: "EN",
+    className: "h-full",
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("MR")).toBeVisible()
+    await expect(canvas.getByText("MR/EN")).toBeInTheDocument()
   },
 }

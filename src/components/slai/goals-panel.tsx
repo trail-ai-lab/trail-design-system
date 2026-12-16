@@ -76,8 +76,8 @@ function joinNames(names: string[]) {
 }
 
 /**
- * Each student's progress on the session's goals: when the results were
- * checked and "Check again" on top, then the class overview, a card per
+ * Each student's progress on the session's goals: "Check again" with when the
+ * results were checked under it, then the class overview, a card per
  * student with anyone below the bar first, and last the session goals (the
  * teacher's objective, each standard, WIDA and cultural connections), each
  * with its description only: how students did is in the overview and cards.
@@ -93,7 +93,7 @@ function joinNames(names: string[]) {
  * Without results it shows why (`blocked`) or a "Check students" button
  * (`onCheck`). While a check runs (`loading`), `progress` lists its steps
  * ("Reading the transcript", "Checking 4.OA.2 for 4 students"…) so a long
- * check shows where it is. `provisional` marks Live results: the line on top says when
+ * check shows where it is. `provisional` marks Live results: the line under "Check again" says when
  * they were checked and how many lines came in since (`newLines`).
  */
 function GoalsPanel({
@@ -115,6 +115,7 @@ function GoalsPanel({
   newLines,
   provisional = false,
   missingSamples = [],
+  onEvidenceClick,
   onPlayEvidence,
   className,
 }: {
@@ -161,7 +162,10 @@ function GoalsPanel({
   /** Names of students without a voice sample: their lines aren't named,
    * so they get no verdict */
   missingSamples?: string[]
-  /** Adds a play button beside each quote's time in the students' cards.
+  /** Makes each quote in the students' cards a button, e.g. to show it in
+   * the transcript, like Q&A's sources */
+  onEvidenceClick?: (evidence: StudentEvidence, student: StudentInsight) => void
+  /** Adds a play button beside each quote in the students' cards.
    * Session review only: Live has no recording to play yet. */
   onPlayEvidence?: (evidence: StudentEvidence, student: StudentInsight) => void
   className?: string
@@ -249,24 +253,11 @@ function GoalsPanel({
       )}
 
       {hasResults && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            {provisional
-              ? [
-                  checkedAt && `Checked at ${checkedAt}`,
-                  newLines
-                    ? `${newLines} new ${newLines === 1 ? "line" : "lines"} since`
-                    : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") + (checkedAt || newLines ? "." : "")
-              : `AI-generated${checkedAt ? ` ${checkedAt}` : ""}. Check it against the recording before acting on it.`}
-          </span>
+        <div className="flex flex-col items-end gap-1.5">
           {onCheck && !stale && (
             <Button
               size="sm"
               variant="outline"
-              className="ml-auto"
               onClick={onCheck}
               disabled={loading}
             >
@@ -278,6 +269,21 @@ function GoalsPanel({
               {loading ? "Checking…" : "Check again"}
             </Button>
           )}
+          <span
+            data-slot="goals-checked-at"
+            className="text-right text-xs text-muted-foreground"
+          >
+            {provisional
+              ? [
+                  checkedAt && `Checked at ${checkedAt}`,
+                  newLines
+                    ? `${newLines} new ${newLines === 1 ? "line" : "lines"} since`
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") + (checkedAt || newLines ? "." : "")
+              : `AI-generated${checkedAt ? ` ${checkedAt}` : ""}. Check it against the recording before acting on it.`}
+          </span>
         </div>
       )}
       {hasResults && steps}
@@ -393,6 +399,10 @@ function GoalsPanel({
                   hideStandard={noStandard}
                   open={shownOpen.has(student.id)}
                   onOpenChange={(open) => setOpen(student.id, open)}
+                  onEvidenceClick={
+                    onEvidenceClick &&
+                    ((evidence) => onEvidenceClick(evidence, student))
+                  }
                   onPlayEvidence={
                     onPlayEvidence &&
                     ((evidence) => onPlayEvidence(evidence, student))

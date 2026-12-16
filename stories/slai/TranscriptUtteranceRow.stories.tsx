@@ -36,6 +36,22 @@ type Story = StoryObj<typeof TranscriptUtteranceRow>
 
 export const Default: Story = {}
 
+/** Each text starts with its language's code, as in the live transcript. */
+export const LanguageCodes: Story = {
+  args: {
+    meta: <span className="font-medium text-foreground">Mei</span>,
+    entry: {
+      timestamp: "3:42 PM",
+      language: "Spanish",
+      languageCode: "ES",
+      original: "El ángulo es más grande, entonces la pelota baja más rápido.",
+      translation: "The angle is bigger, so the ball goes down faster.",
+    },
+    translationLanguage: "English",
+    translationLanguageCode: "EN",
+  },
+}
+
 export const WithMeta: Story = {
   args: {
     meta: <span className="font-medium text-foreground">Student 1</span>,

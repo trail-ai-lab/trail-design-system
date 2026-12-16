@@ -75,6 +75,14 @@ import {
   TraceTitle,
 } from "@/components/ui/trace"
 import { ChatComposer, ChatRow } from "@/components/patterns/chat"
+import {
+  EVIDENCE_NUMBER,
+  EVIDENCE_ROW,
+  EVIDENCE_ROW_BUTTON,
+  EvidencePassage,
+  TranscriptEvidenceRow,
+  type EvidenceDetails,
+} from "@/components/slai/insight-blocks"
 
 /** A course material an answer drew on, e.g. "Unit 3 slides", "p. 12". */
 export interface ChatMaterialSource {
@@ -115,7 +123,8 @@ const GROUNDING: Record<
   },
 }
 
-/** A teacher's rating of an answer. */
+/** A teacher's rating of an answer.
+ * @deprecated SLAI no longer asks teachers to rate answers. */
 export type ChatFeedback = "up" | "down"
 
 export interface ChatMessage {
@@ -129,13 +138,18 @@ export interface ChatMessage {
    * actions show once it's done. With no text yet, a shimmer says it's
    * thinking. */
   status?: "streaming"
-  /** The teacher's rating, with `onFeedback` (controlled when set) */
+  /** The teacher's rating, with `onFeedback` (controlled when set)
+   * @deprecated SLAI no longer asks teachers to rate answers. */
   feedback?: ChatFeedback | null
   /** Questions to ask next; shown under the latest answer */
   followUps?: string[]
   timestamp?: string
   /** Transcript excerpts or groups the answer drew on, listed under its sources */
   sources?: string[]
+  /** Each of `sources`' time, language and translation, in the same order, so
+   * it reads like a line of the live transcript. With a `speaker`, a source
+   * that starts with their name ("Mei: “…”") shows it beside the time. */
+  sourceDetails?: (EvidenceDetails | undefined)[]
   /** Course materials the answer drew on, listed with a document icon */
   materials?: ChatMaterialSource[]
   /** What the answer was grounded in; shows a badge above it */
@@ -145,21 +159,33 @@ export interface ChatMessage {
   highlight?: string
 }
 
-const EVIDENCE_ROW =
-  "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-relaxed wrap-anywhere text-foreground"
-
 /** One thing an answer drew on, numbered the way `[n]` cites it. */
 type Evidence =
-  | { kind: "source"; text: string; index: number }
+  | {
+      kind: "source"
+      /** The whole source, e.g. "Mei: “Let’s time it.”" */
+      name: string
+      /** Without its speaker, when `details` has them */
+      text: string
+      details: EvidenceDetails
+      index: number
+    }
   | { kind: "material"; material: ChatMaterialSource }
 
 function evidenceOf(message: ChatMessage): Evidence[] {
   return [
-    ...(message.sources ?? []).map((text, index): Evidence => ({
-      kind: "source",
-      text,
-      index,
-    })),
+    ...(message.sources ?? []).map((name, index): Evidence => {
+      const { speaker, ...details } = message.sourceDetails?.[index] ?? {}
+      const prefix = `${speaker}: `
+      const named = Boolean(speaker) && name.startsWith(prefix)
+      return {
+        kind: "source",
+        name,
+        text: named ? name.slice(prefix.length) : name,
+        details: named ? { ...details, speaker } : details,
+        index,
+      }
+    }),
     ...(message.materials ?? []).map((material): Evidence => ({
       kind: "material",
       material,
@@ -180,46 +206,6 @@ function hasCitations(message: ChatMessage) {
     const n = Number(match[1])
     return n >= 1 && n <= count
   })
-}
-
-const EVIDENCE_NUMBER =
-  "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-sm bg-muted px-1 text-xs leading-none font-medium text-muted-foreground tabular-nums"
-
-function SourceRow({
-  number,
-  source,
-  onClick,
-}: {
-  number: number
-  source: string
-  onClick?: () => void
-}) {
-  const content = (
-    <>
-      <span className={cn(EVIDENCE_NUMBER, "mt-0.5")} aria-hidden>
-        {number}
-      </span>
-      <MessageSquareQuoteIcon
-        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-        aria-hidden
-      />
-      <span className="min-w-0">{source}</span>
-    </>
-  )
-  if (!onClick) return <div className={EVIDENCE_ROW}>{content}</div>
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`Show in transcript: ${source}`}
-      className={cn(
-        EVIDENCE_ROW,
-        "cursor-pointer outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-      )}
-    >
-      {content}
-    </button>
-  )
 }
 
 function materialDetails(material: ChatMaterialSource) {
@@ -288,7 +274,8 @@ function MaterialRow({
       <PopoverTrigger
         className={cn(
           EVIDENCE_ROW,
-          "cursor-pointer outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:bg-muted"
+          EVIDENCE_ROW_BUTTON,
+          "data-[state=open]:bg-muted"
         )}
       >
         {content}
@@ -318,7 +305,7 @@ function Citation({
   onShowInTranscript?: () => void
 }) {
   const name =
-    evidence.kind === "source" ? evidence.text : evidence.material.name
+    evidence.kind === "source" ? evidence.name : evidence.material.name
   // "Show in transcript" closes the passage, which has done its job.
   const [open, setOpen] = React.useState(false)
   return (
@@ -347,7 +334,7 @@ function Citation({
               </PopoverTitle>
             </PopoverHeader>
             <blockquote className="rounded-xl bg-muted px-3 py-2 text-xs leading-relaxed wrap-anywhere text-foreground">
-              {evidence.text}
+              <EvidencePassage text={evidence.text} {...evidence.details} />
             </blockquote>
             {onShowInTranscript && (
               <Button
@@ -468,10 +455,11 @@ function AnswerEvidence({
       <TraceCollapsibleContent className="mt-1 mb-0 flex flex-col gap-0.5 pl-1">
         {evidence.map((item, i) =>
           item.kind === "source" ? (
-            <SourceRow
+            <TranscriptEvidenceRow
               key={`s-${item.index}`}
               number={i + 1}
-              source={item.text}
+              text={item.text}
+              {...item.details}
               onClick={
                 onSourceClick && (() => onSourceClick(message, item.index))
               }
@@ -489,6 +477,10 @@ function AnswerEvidence({
   )
 }
 
+/** A scroller item clips whatever paints outside it (`content-visibility`);
+ * this room on the sides keeps icon buttons and focus rings whole. */
+const ITEM_INSET = "-mx-2 px-2"
+
 /** An icon button under an answer, named by its tooltip. */
 function AnswerAction({
   label,
@@ -501,7 +493,7 @@ function AnswerAction({
       <TooltipTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon-xs"
           aria-label={label}
           className={cn("text-muted-foreground", className)}
           {...props}
@@ -515,8 +507,8 @@ function AnswerAction({
 }
 
 /**
- * Copy, ask again and thumbs up/down under a finished answer. Copy is built
- * in; the others show when their handler is passed.
+ * Copy and ask again under a finished answer. Copy is built in; "Ask again"
+ * (and the deprecated thumbs up/down) show when their handler is passed.
  */
 function AnswerActions({
   message,
@@ -554,7 +546,8 @@ function AnswerActions({
         data-slot="answer-actions"
         role="group"
         aria-label="Answer actions"
-        className="-ml-2 flex items-center"
+        // Lines the first icon up with the text above
+        className="-ml-1.5 flex items-center gap-0.5"
       >
         {/* shadcn's order: copy, the rating, then retry */}
         <AnswerAction label={copied ? "Copied" : "Copy"} onClick={copy}>
@@ -616,7 +609,7 @@ function SuggestionChips({
         <Badge
           key={suggestion}
           variant="outline"
-          className="h-auto py-1 font-normal whitespace-normal hover:bg-muted"
+          className="h-auto py-1 font-normal text-wrap hover:bg-muted"
           asChild
         >
           <button type="button" onClick={() => onSend?.(suggestion)}>
@@ -846,8 +839,7 @@ function GroundingPicker({
  * The thread keeps the teacher's place: a new question moves to the top and
  * its answer grows below it, and scrolling up to reread doesn't jump back
  * while an answer streams ("Scroll to end" brings it back). Finished answers
- * get Copy, plus "Ask again" (`onRegenerate`) and a rating (`onFeedback`);
- * the latest answer's `followUps` show under it.
+ * get Copy, plus "Ask again" (`onRegenerate`); the latest answer's `followUps` show under it.
  */
 function SessionChatCard({
   messages,
@@ -880,7 +872,8 @@ function SessionChatCard({
   loading?: boolean
   /** What the shimmer says while waiting, without the ellipsis */
   thinkingLabel?: string
-  /** Suggested questions shown in the empty state */
+  /** Questions to start with, sent in one click; shown while there are no
+   * messages (and no `welcomeMessage`) */
   suggestions?: string[]
   /** Assistant greeting pinned at the top of the thread */
   welcomeMessage?: string
@@ -893,7 +886,8 @@ function SessionChatCard({
   /** Adds "Ask again" under each answer, e.g. to ask its question again */
   onRegenerate?: (message: ChatMessage) => void
   /** Adds thumbs up and down under each answer; called with the new rating,
-   * or `null` when it's taken back */
+   * or `null` when it's taken back.
+   * @deprecated SLAI no longer asks teachers to rate answers; leave it out. */
   onFeedback?: (message: ChatMessage, feedback: ChatFeedback | null) => void
   /** Footer reminding that AI answers can be wrong. Not shown once the
    * row under the input has `materials` or the curriculum picker.
@@ -942,28 +936,32 @@ function SessionChatCard({
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col p-0">
         {messages.length === 0 && !loading && !welcomeMessage ? (
-          <Empty className="h-full">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <SparklesIcon />
-              </EmptyMedia>
-              <EmptyTitle>Ask about this session</EmptyTitle>
-              <EmptyDescription>
-                Ask anything about what {scopeLabel ?? "your students"}{" "}
-                {scopeLabel ? "is" : "are"} discussing.
-              </EmptyDescription>
-            </EmptyHeader>
-            {suggestions.length > 0 && (
-              <EmptyContent>
-                <SuggestionChips
-                  label="Suggested questions"
-                  suggestions={suggestions}
-                  onSend={onSend}
-                  className="justify-center"
-                />
-              </EmptyContent>
-            )}
-          </Empty>
+          // Scrolls when the questions don't fit, e.g. in a short window
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <Empty className="min-h-full p-4">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <SparklesIcon />
+                </EmptyMedia>
+                <EmptyTitle>Ask about this session</EmptyTitle>
+                <EmptyDescription>
+                  {suggestions.length > 0
+                    ? "Start with one of these, or type your own question."
+                    : "Ask anything about what students are saying."}
+                </EmptyDescription>
+              </EmptyHeader>
+              {suggestions.length > 0 && (
+                <EmptyContent>
+                  <SuggestionChips
+                    label="Suggested questions"
+                    suggestions={suggestions}
+                    onSend={onSend}
+                    className="justify-center"
+                  />
+                </EmptyContent>
+              )}
+            </Empty>
+          </div>
         ) : (
           <MessageScrollerProvider defaultScrollPosition="last-anchor">
             <MessageScroller className="flex-1">
@@ -976,7 +974,10 @@ function SessionChatCard({
                   className="gap-6 px-(--card-spacing) py-1"
                 >
                   {welcomeMessage && (
-                    <MessageScrollerItem messageId="welcome">
+                    <MessageScrollerItem
+                      messageId="welcome"
+                      className={ITEM_INSET}
+                    >
                       <SessionChatRow
                         message={{
                           id: "welcome",
@@ -995,6 +996,7 @@ function SessionChatCard({
                       scrollAnchor={message.role === "user"}
                       // and slides up into place, as in shadcn's Chat
                       className={cn(
+                        ITEM_INSET,
                         message.role === "user" &&
                           "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"
                       )}
@@ -1010,14 +1012,20 @@ function SessionChatCard({
                     </MessageScrollerItem>
                   ))}
                   {loading && (
-                    <MessageScrollerItem messageId="thinking">
+                    <MessageScrollerItem
+                      messageId="thinking"
+                      className={ITEM_INSET}
+                    >
                       <ChatRow from="other">
                         <ThinkingLabel label={thinkingLabel} />
                       </ChatRow>
                     </MessageScrollerItem>
                   )}
                   {followUps.length > 0 && (
-                    <MessageScrollerItem messageId="follow-ups">
+                    <MessageScrollerItem
+                      messageId="follow-ups"
+                      className={ITEM_INSET}
+                    >
                       <SuggestionChips
                         label="Ask next"
                         suggestions={followUps}

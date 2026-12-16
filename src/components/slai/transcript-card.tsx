@@ -65,6 +65,9 @@ export interface TranscriptEntry {
   /** Detected language of the utterance, e.g. "Marathi"; omit when the
    * language is unknown */
   language?: string
+  /** The language's code, e.g. "ES" ("ES/EN" for a line in both): shows at
+   * the start of the line instead of `language` beside the name */
+  languageCode?: string
   /** Who said it, matched by voice; omit when unknown (the row then shows
    * no name). Any line with a speaker adds "Names matched by voice" to the
    * header. */
@@ -142,9 +145,13 @@ function toMinutes(time?: string) {
 function TranscriptRow({
   entry,
   groupName,
+  translationLanguage,
+  translationLanguageCode,
   isHighlighted,
 }: {
   entry: TranscriptEntry
+  translationLanguage?: string
+  translationLanguageCode?: string
   /** Set in the combined view to show which group the line came from */
   groupName?: string
   isHighlighted?: boolean
@@ -168,7 +175,7 @@ function TranscriptRow({
           <>
             {entry.speaker && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-medium text-foreground">
+                <span className="text-sm font-semibold text-foreground">
                   {entry.speaker.name}
                 </span>
                 <SpeakerTags role={entry.speaker.role} />
@@ -183,6 +190,8 @@ function TranscriptRow({
         )
       }
       entry={entry}
+      translationLanguage={translationLanguage}
+      translationLanguageCode={translationLanguageCode}
     />
   )
 }
@@ -191,8 +200,10 @@ function TranscriptRow({
  * Hero card for the live session. Shows the active group's transcript — or
  * every group's, interleaved in time order and badged — with translations
  * stacked below each utterance. A line names its speaker when voice
- * matching identified them (`TranscriptEntry.speaker`); otherwise the
- * detected language leads. Also used after a session (with
+ * matching identified them (`TranscriptEntry.speaker`). With `languageCode`
+ * on entries and `translationLanguageCode`, each text starts with its
+ * language's code ("ES …", then "EN …" below); without, the language's name
+ * is beside the speaker's. Also used after a session (with
  * `title="Transcript"`) to show the raw, speaker-unknown transcript
  * alongside the diarized one.
  *
@@ -228,6 +239,7 @@ function TranscriptCard({
   scope = ALL_GROUPS,
   status = "recording",
   translationLanguage,
+  translationLanguageCode,
   allLabel = "All groups",
   autoScroll = true,
   highlightedEntryId,
@@ -261,6 +273,8 @@ function TranscriptCard({
   status?: SessionStatus | null
   /** Language translations are rendered in, e.g. "English" */
   translationLanguage?: string
+  /** Its code, e.g. "EN", shown at the start of each translation */
+  translationLanguageCode?: string
   /** Label for the combined view, shown in the scope badge */
   allLabel?: string
   /** Keep the newest entries in view as they arrive */
@@ -469,9 +483,11 @@ function TranscriptCard({
       data-slot="transcript-card"
       className={cn("flex min-h-0 flex-col", className)}
     >
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2.5">
-          {title}
+      {/* Wraps, so in a narrow card (Q&A open beside it) the actions get their
+          own row instead of squeezing the title. */}
+      <CardHeader className="flex flex-wrap items-center gap-x-3">
+        <CardTitle className="flex flex-auto flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span>{title}</span>
           {status && <SessionStatusBadge status={status} />}
           {!isAll && activeGroup?.recordedSeconds !== undefined && (
             <RecordingTimer
@@ -481,7 +497,46 @@ function TranscriptCard({
             />
           )}
         </CardTitle>
-        <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {(scopeLabel ||
+          action ||
+          translationToggle ||
+          hasTeacher ||
+          onCheckIn) && (
+          <CardAction className="flex flex-wrap items-center gap-2">
+            {hasTeacher && (
+              <HeaderSwitch
+                label="Teacher"
+                checked={showTeacher}
+                onCheckedChange={setShowTeacher}
+              />
+            )}
+            {translationToggle && (
+              <HeaderSwitch
+                label="Translation"
+                checked={showTranslations}
+                onCheckedChange={setShowTranslations}
+              />
+            )}
+            {action}
+            {onCheckIn && transcriptionEnabled && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onCheckIn}
+                disabled={checkingIn || checkInDisabled}
+              >
+                {checkingIn ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <CheckCheckIcon data-icon="inline-start" />
+                )}
+                Check in
+              </Button>
+            )}
+            {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
+          </CardAction>
+        )}
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {isAll ? (
             <span className="flex items-center gap-1">
               <UsersIcon className="size-3.5" />
@@ -522,52 +577,11 @@ function TranscriptCard({
           )}
         </div>
         {studentNames.length > 0 && (
-          <div className="col-span-full mt-1 flex flex-wrap gap-2">
+          <div className="mt-1 flex w-full flex-wrap gap-2">
             {studentNames.map((name, index) => (
               <StudentChip key={`${name}-${index}`} name={name} />
             ))}
           </div>
-        )}
-        {(scopeLabel ||
-          action ||
-          translationToggle ||
-          hasTeacher ||
-          onCheckIn) && (
-          <CardAction className="flex items-center gap-2">
-            {hasTeacher && (
-              <HeaderSwitch
-                label="Teacher"
-                checked={showTeacher}
-                onCheckedChange={setShowTeacher}
-              />
-            )}
-            {translationToggle && (
-              <HeaderSwitch
-                label="Translation"
-                checked={showTranslations}
-                onCheckedChange={setShowTranslations}
-              />
-            )}
-            {action}
-            {onCheckIn && transcriptionEnabled && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onCheckIn}
-                disabled={checkingIn || checkInDisabled}
-                aria-label="Check in"
-              >
-                {checkingIn ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <CheckCheckIcon data-icon="inline-start" />
-                )}
-                {/* A narrow card keeps the icon, so the scope badge still fits. */}
-                <span className="hidden @md/card-header:inline">Check in</span>
-              </Button>
-            )}
-            {scopeLabel && <Badge variant="secondary">{scopeLabel}</Badge>}
-          </CardAction>
         )}
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col p-0">
@@ -640,6 +654,8 @@ function TranscriptCard({
                           ? entry
                           : { ...entry, translation: undefined }
                       }
+                      translationLanguage={translationLanguage}
+                      translationLanguageCode={translationLanguageCode}
                       groupName={isAll ? group?.name : undefined}
                       isHighlighted={highlighted.has(entry.id)}
                     />

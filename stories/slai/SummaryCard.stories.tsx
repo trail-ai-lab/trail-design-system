@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect } from "storybook/test"
+import { expect, fn } from "storybook/test"
 
 import {
   SummaryCard,
@@ -32,14 +32,13 @@ export const EmptyInPanel: Story = {
   args: { scopeLabel: "Group 1", className: "h-120" },
 }
 
-// Before the first check-in, and after a session, only Summarize shows.
+/** Session review: "Summarize" covers the whole session. */
 export const WithSummary: Story = {
   args: {
     scopeLabel: "Group 1",
     summary:
       "Group 1 is testing how ramp angle affects ball speed. They connected steeper ramps to greater acceleration and are designing a three-angle comparison.",
-    onSummarizeSinceCheckIn: () => {},
-    lastCheckIn: "10:42 AM",
+    onRegenerate: () => {},
   },
 }
 
@@ -48,6 +47,7 @@ export const AllGroups: Story = {
     scopeLabel: "All groups",
     summary:
       "Both groups are investigating how ramp angle affects ball speed. Group 1 is timing runs across three angles; Group 2 is establishing a flat baseline first.",
+    onRegenerate: () => {},
   },
 }
 
@@ -77,14 +77,30 @@ export const Streaming: Story = {
   },
 }
 
-/** After a check-in, a second button summarizes what was said since. */
+/** Live: the one button summarizes what was said since the latest check-in or
+ * summary. The whole session is summarized in Session review. */
 export const WithCheckIn: Story = {
   args: {
     scopeLabel: "Group 1",
     summary: "Group 1 is comparing ramp angles.",
-    range: "whole-session",
+    range: "since-checkin",
     onSummarizeSinceCheckIn: () => {},
     lastCheckIn: "10:42 AM",
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Summarize since 10:42 AM" })
+    ).toBeEnabled()
+    await expect(canvas.queryByRole("button", { name: "Summarize" })).toBeNull()
+  },
+}
+
+/** Live, before any check-in or summary: the button covers everything so far. */
+export const LiveFirstSummary: Story = {
+  args: { scopeLabel: "Group 1", onSummarizeSinceCheckIn: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Summarize" }))
+    await expect(args.onSummarizeSinceCheckIn).toHaveBeenCalledTimes(1)
   },
 }
 
@@ -182,6 +198,7 @@ export const WithHistory: Story = {
     scopeLabel: "Group 1",
     summary: VERSIONS[0].summary,
     versions: VERSIONS,
+    onRegenerate: () => {},
   },
 }
 
@@ -190,15 +207,14 @@ export const EarlierVersion: Story = {
   args: { ...WithHistory.args, defaultVersionId: "v2" },
 }
 
-/** Summarize covered the whole session: the badge says so. */
+/** A summary of the whole session: the badge says so. */
 export const WholeSession: Story = {
   args: {
     scopeLabel: "Group 1",
     range: "whole-session",
     summary:
       "- Built the ramps and agreed on three angles\n- Compared the angles and connected steepness to speed\n- Moved on to graphing speed against angle",
-    onSummarizeSinceCheckIn: () => {},
-    lastCheckIn: "10:42 AM",
+    onRegenerate: () => {},
   },
 }
 

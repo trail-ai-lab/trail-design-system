@@ -22,36 +22,47 @@ const MATEO_ONE_MORE: StudentEvidence = {
   quote: "Es un segundo más.",
   translation: "It's one second more.",
   language: "Spanish",
+  languageCode: "ES",
   time: "11:00",
 }
 const MATEO_FIFTEEN: StudentEvidence = {
   quote: "Fifteen degree, two second.",
+  language: "English",
+  languageCode: "EN",
   time: "8:00",
 }
 const LIAM_TWICE: StudentEvidence = {
   quote: "Thirty degrees took one second, so fifteen took two times as long.",
+  language: "English",
+  languageCode: "EN",
   time: "9:00",
 }
 const LIAM_PROTRACTOR: StudentEvidence = {
   quote:
     "I lined up the protractor with the table, and it says forty-five degrees.",
+  language: "English",
+  languageCode: "EN",
   time: "14:00",
 }
 const ROSA_DOUBLE: StudentEvidence = {
   quote: "Es el doble, porque uno por dos es dos.",
   translation: "It's double, because one times two is two.",
   language: "Spanish",
+  languageCode: "ES",
   time: "10:00",
 }
 const ROSA_PROTRACTOR: StudentEvidence = {
   quote: "Pon el transportador aquí. Son quince grados.",
   translation: "Put the protractor here. It's fifteen degrees.",
   language: "Spanish",
+  languageCode: "ES",
   time: "6:00",
 }
 const ROSA_BECAUSE: StudentEvidence = {
   quote:
     "The small angle takes two times as long because the ramp is not steep, so the ball goes slower.",
+  language: "English",
+  languageCode: "EN",
   time: "12:00",
 }
 
@@ -231,6 +242,7 @@ const MULTI_EXTRAS: Record<string, Partial<StudentInsight>> = {
           quote: "Si subimos la rampa, la pelota va más rápido.",
           translation: "If we raise the ramp, the ball goes faster.",
           language: "Spanish",
+          languageCode: "ES",
           time: "2:00",
         },
       ],
@@ -332,6 +344,7 @@ const MULTI_EXTRAS: Record<string, Partial<StudentInsight>> = {
         translation:
           "It's like at my grandma's fruit stand: she slides the boxes down a board, and if it's too steep they come down really fast.",
         language: "Spanish",
+        languageCode: "ES",
         time: "13:00",
       },
     ],

@@ -16,7 +16,12 @@ import {
   type ChatMessage,
 } from "@/components/slai/session-chat"
 import { SummaryCard } from "@/components/slai/summary-card"
-import { useDemoChat, useDemoSummary } from "./_ai-demo"
+import {
+  STARTER_QUESTIONS,
+  citedLines,
+  useDemoChat,
+  useDemoSummary,
+} from "./_ai-demo"
 import { PageSidebar } from "./_page-fixtures"
 import { ReviewTranscript, ViewLanguagePicker } from "./_review-parts"
 
@@ -52,9 +57,15 @@ const ENTRIES: RecordedEntry[] = [
 
 const NAMES: Record<string, string> = { "1": "Liam", "2": "Diego" }
 
-/** How an answer quotes a line: "Speaker: “line”" (in English). */
-const quote = (entry: RecordedEntry) =>
-  `${NAMES[entry.speakerId ?? ""]}: “${entry.translation ?? entry.original}”`
+/** What an answer cites, each line with its translation. */
+const cite = (...entries: RecordedEntry[]) =>
+  citedLines(
+    ...entries.map((entry) => ({
+      ...entry,
+      speaker: NAMES[entry.speakerId ?? ""],
+      time: entry.timestamp,
+    }))
+  )
 
 const SCOPE = "recording"
 
@@ -71,7 +82,7 @@ const CHAT: ChatMessage[] = [
     content:
       "Mostly. Liam asked whether the angle changes the speed [1], and Diego answered that a bigger angle makes the cart go down faster [2]. They didn't say why yet, so ask what pulls the cart down the slope.",
     grounding: "transcript",
-    sources: [quote(ENTRIES[0]), quote(ENTRIES[1])],
+    ...cite(ENTRIES[0], ENTRIES[1]),
     followUps: ["Who talked the most?", "What did they plan to measure?"],
   },
 ]
@@ -82,7 +93,7 @@ function demoAnswer(question: string): Omit<ChatMessage, "id"> {
     role: "assistant",
     grounding: "transcript",
     content: `Here's what I found about “${question}”. Diego said a bigger angle makes the cart go down faster [1], and Liam suggested timing it with the stopwatch three times [2].`,
-    sources: [quote(ENTRIES[1]), quote(ENTRIES[2])],
+    ...cite(ENTRIES[1], ENTRIES[2]),
     followUps: ["What should they try next?", "Did Diego explain in English?"],
   }
 }
@@ -105,16 +116,14 @@ function RecordingPage({
   const [tab, setTab] = React.useState("transcript")
   const [qaVisible, setQaVisible] = React.useState(defaultQaVisible)
   const [audioVisible, setAudioVisible] = React.useState(true)
-  // Q&A and the summary stream in; answers cite, rate and suggest follow-ups.
+  // Q&A and the summary stream in; answers cite and suggest follow-ups.
   const chat = useDemoChat({ [SCOPE]: CHAT }, demoAnswer)(SCOPE)
   const summary = useDemoSummary({ [SCOPE]: SUMMARY })(SCOPE)
   // "Show in transcript" on a cited line highlights it.
   const [highlightedEntryId, setHighlightedEntryId] = React.useState<string>()
   const showSource = (message: ChatMessage, index: number) => {
     const source = message.sources?.[index] ?? ""
-    const entry = ENTRIES.find((line) =>
-      source.includes(line.translation ?? line.original)
-    )
+    const entry = ENTRIES.find((line) => source.includes(line.original))
     if (entry) {
       setTab("transcript")
       setHighlightedEntryId(entry.id)
@@ -161,7 +170,7 @@ function RecordingPage({
               <SessionChatCard
                 className="h-(--shell-panel-h) lg:h-full"
                 {...chat}
-                welcomeMessage="Hi, how can I help you today?"
+                suggestions={STARTER_QUESTIONS}
                 placeholder="Ask about this recording…"
                 thinkingLabel="Reading the recording's transcript"
                 onSourceClick={showSource}
@@ -250,7 +259,7 @@ export const SpeakersIdle: Story = {
 }
 
 /** Asking about the recording: the shimmer, then a cited answer streams in;
- * once it's done come Copy, Ask again, the rating and follow-ups. A
+ * once it's done come Copy, Ask again and follow-ups. A
  * citation's "Show in transcript" highlights its line. */
 export const AskAQuestion: Story = {
   args: { defaultQaVisible: true },

@@ -34,6 +34,7 @@ import {
   type SpeakerCountMode,
 } from "@/components/slai/speaker-form"
 import { TranscriptCard } from "@/components/slai/transcript-card"
+import { LANGUAGE_CODES } from "./_ai-demo"
 
 /** The review toolbar's language: what summaries, transcripts and answers
  * are shown in. */
@@ -134,7 +135,7 @@ function RetranscribeDialog() {
  * speaker is, and a play button per line). Key it by recording.
  */
 export function ReviewTranscript({
-  entries,
+  entries: entriesProp,
   speakers,
   students,
   scopeLabel,
@@ -152,6 +153,11 @@ export function ReviewTranscript({
   defaultState?: DiarizationState
   highlightedEntryId?: string
 }) {
+  // Each line starts with its language's code, like the live transcript
+  const entries = entriesProp.map((entry) => ({
+    ...entry,
+    languageCode: entry.language && LANGUAGE_CODES[entry.language],
+  }))
   const [showSpeakers, setShowSpeakers] = React.useState(defaultShowSpeakers)
   const [showTranslations, setShowTranslations] = React.useState(true)
   const [state, setState] = React.useState(defaultState)
@@ -199,6 +205,7 @@ export function ReviewTranscript({
         showTranslations={showTranslations}
         onShowTranslationsChange={setShowTranslations}
         translationLanguage="English"
+        translationLanguageCode="EN"
         autoScroll={false}
         highlightedEntryId={highlightedEntryId}
         action={actions}
@@ -258,6 +265,8 @@ export function ReviewTranscript({
             ? entries
             : entries.map((entry) => ({ ...entry, translation: undefined }))
         }
+        translationLanguage="English"
+        translationLanguageCode="EN"
         highlightedEntryId={highlightedEntryId}
         playingEntryId={playingEntryId}
         onPlayEntry={(entry) =>

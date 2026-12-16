@@ -44,6 +44,9 @@ export interface RecordedEntry {
   timestamp?: string
   /** Detected language in plain English, e.g. "Marathi"; omit when unknown */
   language?: string
+  /** Its code, e.g. "ES" ("ES/EN" for a turn in both), at the start of the
+   * words in place of `language` beside the name */
+  languageCode?: string
   original: string
   /** Rendered stacked below the original; hidden when identical */
   translation?: string
@@ -51,6 +54,8 @@ export interface RecordedEntry {
 
 function RecordedRow({
   entry,
+  translationLanguage,
+  translationLanguageCode,
   speakerLabel,
   speakerInitials,
   speaker,
@@ -59,6 +64,8 @@ function RecordedRow({
   onPlayToggle,
 }: {
   entry: RecordedEntry
+  translationLanguage?: string
+  translationLanguageCode?: string
   speakerLabel: string
   speakerInitials: string
   speaker?: Pick<RecordedSpeaker, "role" | "aiTagged">
@@ -75,11 +82,15 @@ function RecordedRow({
       }
       meta={
         <span className="inline-flex items-center gap-1.5">
-          <span className="font-medium text-foreground">{speakerLabel}</span>
+          <span className="text-sm font-semibold text-foreground">
+            {speakerLabel}
+          </span>
           <SpeakerTags role={speaker?.role} aiTagged={speaker?.aiTagged} />
         </span>
       }
       entry={entry}
+      translationLanguage={translationLanguage}
+      translationLanguageCode={translationLanguageCode}
       isHighlighted={isHighlighted}
       isPlaying={isPlaying}
       onPlayToggle={onPlayToggle}
@@ -184,6 +195,8 @@ function ManageSpeakers({
 function RecordedTranscriptCard({
   speakers: speakersProp,
   entries,
+  translationLanguage,
+  translationLanguageCode,
   onSpeakersChange,
   highlightedEntryId,
   highlightedEntryIds,
@@ -202,6 +215,10 @@ function RecordedTranscriptCard({
   /** Detected speakers; `name` is blank until the teacher assigns one */
   speakers: RecordedSpeaker[]
   entries: RecordedEntry[]
+  /** Language the translations are in, e.g. "English" */
+  translationLanguage?: string
+  /** Its code, e.g. "EN", shown at the start of each translation */
+  translationLanguageCode?: string
   onSpeakersChange?: (speakers: RecordedSpeaker[]) => void
   /** Entry to emphasize, e.g. the sentence a chat answer cites */
   highlightedEntryId?: string
@@ -334,6 +351,8 @@ function RecordedTranscriptCard({
       <RecordedRow
         key={entry.id}
         entry={entry}
+        translationLanguage={translationLanguage}
+        translationLanguageCode={translationLanguageCode}
         speakerLabel={label}
         speakerInitials={avatar}
         speaker={speaker}

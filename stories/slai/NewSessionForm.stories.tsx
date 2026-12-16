@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, fn, screen } from "storybook/test"
+import { expect, fn, screen, waitFor } from "storybook/test"
 
 import { NewSessionForm } from "@/components/slai/new-session-form"
 import { CLASS_MATERIALS } from "./_material-fixtures"
@@ -298,6 +298,45 @@ export const GoalSwitches: Story = {
         })
       )
     })
+  },
+}
+
+/** A standard set that's on needs a standard: the session can't start until
+ * one is picked, or the set is switched off again. */
+export const StandardNotPicked: Story = {
+  args: { ...GoalSwitches.args },
+  play: async ({ canvas, userEvent }) => {
+    const start = canvas.getByRole("button", { name: "Start session" })
+    await userEvent.click(
+      canvas.getByRole("switch", { name: "NGSS standards" })
+    )
+    const ccss = canvas.getByRole("switch", { name: "CCSS standards" })
+    await userEvent.click(ccss)
+    await expect(
+      canvas.getByText(
+        "Pick a standard for CCSS and NGSS, or switch them off, to start."
+      )
+    ).toBeVisible()
+    await expect(start).toBeDisabled()
+    await userEvent.click(
+      canvas.getByRole("switch", { name: "NGSS standards" })
+    )
+    await expect(start).toBeDisabled()
+    await userEvent.click(
+      canvas.getByRole("combobox", { name: "CCSS standards" })
+    )
+    await userEvent.click(
+      await screen.findByRole("option", { name: /4\.NF\.2/ })
+    )
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(start).toBeEnabled())
+    await userEvent.click(ccss)
+    await expect(start).toBeEnabled()
+    // Leave it as a teacher would see it: on, with nothing picked
+    await userEvent.click(
+      canvas.getByRole("switch", { name: "NGSS standards" })
+    )
+    await expect(start).toBeDisabled()
   },
 }
 
